@@ -1,0 +1,13 @@
+# Sensitive configuration files
+config/config.php
+
+# Tools and temporary scripts output
+tools/*.log
+tools/*.txt
+
+# IDE and OS files
+.vscode/
+.idea/
+*.sublime-workspace
+.DS_Store
+Thumbs.db
