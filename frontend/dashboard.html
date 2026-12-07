@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard — Hospital Management System</title>
+  <link rel="stylesheet" href="./style.css?v=20261207-hover" />
+</head>
+<body>
+  <header class="app-header">
+   <a class="brand" href="./dashboard.html">
+  <span class="brand-text">
+    <span class="brand-main">Hospital</span>
+    <span class="typewriter-system">management system</span>
+  </span>
+</a>
+    <nav aria-label="Primary navigation">
+      <ul id="nav-list" class="nav-list">
+        <li><a href="./dashboard.html" aria-current="page">Dashboard</a></li>
+        <li data-role="Administrator,Receptionist,Doctor"><a href="./patients.html">Patients</a></li>
+        <li data-role="Administrator,Receptionist,Doctor"><a href="./appointments.html">Appointments</a></li>
+        <li data-role="Administrator,Doctor"><a href="./records.html">Medical Records</a></li>
+        <li data-role="Administrator,Receptionist,Doctor"><a href="./doctors.html">Doctors</a></li>
+        <li data-role="Administrator,Receptionist,Doctor"><a href="./departments.html">Departments</a></li>
+        <li data-role="Administrator"><a href="./users.html">Users</a></li>
+        <li><a href="./our-doctors.html">Our Doctors</a></li>
+      </ul>
+    </nav>
+    <div>
+      <button type="button" id="open-password-btn" class="btn btn-secondary">Change Password</button>
+      <button type="button" id="logout-btn" class="btn btn-danger">Logout</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="page-banner" class="banner hidden" role="alert"></div>
+
+    <!-- 1. Top hero banner with dashboard_background + floating motto -->
+    <section class="hero-banner" aria-label="Hospital welcome banner">
+      <img
+        src="./dashboard_background.jpeg"
+        alt="Pink stethoscope forming a heartbeat and heart"
+        class="hero-bg-img"
+      />
+      <div class="hero-overlay">
+        <p id="water-motto" class="hero-water-words" aria-label="your health is our priority">
+          <span class="water-word" style="--word-i: 0;">your</span>
+          <span class="water-word" style="--word-i: 1;">health</span>
+          <span class="water-word" style="--word-i: 2;">is</span>
+          <span class="water-word" style="--word-i: 3;">our</span>
+          <span class="water-word" style="--word-i: 4;">priority</span>
+        </p>
+      </div>
+    </section>
+
+    <!-- 2. Signed-in user section -->
+    <section class="card" aria-labelledby="welcome-heading">
+      <h1 id="welcome-heading">Welcome</h1>
+      <p id="user-summary">Loading session...</p>
+    </section>
+
+    <!-- 3. Weather section with icon -->
+    <section class="card" aria-labelledby="weather-heading">
+      <h2 id="weather-heading">Local Weather</h2>
+      <div id="weather-loading" class="hidden" aria-live="polite"></div>
+      <div id="weather-content" class="weather-display"></div>
+      <p id="weather-attribution" class="weather-attribution">
+        Weather data provided by <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>.
+      </p>
+    </section>
+
+    <section id="change-password-section" class="card hidden" aria-labelledby="pw-heading">
+      <h2 id="pw-heading">Change Password</h2>
+      <form id="change-password-form" novalidate>
+        <div class="field">
+          <label for="current-password">Current Password</label>
+          <input id="current-password" name="currentPassword" type="password" required />
+          <span class="field-error" data-error-for="currentPassword"></span>
+        </div>
+        <div class="field">
+          <label for="new-password">New Password (8–72 bytes, at least 1 letter and 1 digit)</label>
+          <input id="new-password" name="newPassword" type="password" required />
+          <span class="field-error" data-error-for="newPassword"></span>
+        </div>
+        <div class="field">
+          <label for="confirm-password">Confirm New Password</label>
+          <input id="confirm-password" name="confirmPassword" type="password" required />
+          <span class="field-error" data-error-for="confirmPassword"></span>
+        </div>
+        <button type="submit" class="btn btn-primary">Update Password</button>
+        <button type="button" id="cancel-password-btn" class="btn btn-secondary">Cancel</button>
+      </form>
+    </section>
+  </main>
+
+  <script type="module" src="./dashboard.js"></script>
+</body>
+</html>
