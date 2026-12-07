@@ -11,3 +11,7 @@ tools/*.txt
 *.sublime-workspace
 .DS_Store
 Thumbs.db
+
+tests/
+.htaccess/
+.gitignore/

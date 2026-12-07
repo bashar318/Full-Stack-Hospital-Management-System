@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Doctors — Hospital Management System</title>
+  <link rel="stylesheet" href="./style.css?v=20261207-hover" />
+</head>
+<body>
+  <header class="app-header">
+    <a class="brand" href="./dashboard.html">
+  <span class="brand-text">
+    <span class="brand-main">Hospital</span>
+    <span class="typewriter-system">management system</span>
+  </span>
+</a>
+    <nav aria-label="Primary navigation">
+      <ul id="nav-list" class="nav-list">
+        <li><a href="./dashboard.html">Dashboard</a></li>
+        <li data-role="Administrator,Receptionist,Doctor"><a href="./patients.html">Patients</a></li>
+        <li data-role="Administrator,Receptionist,Doctor"><a href="./appointments.html">Appointments</a></li>
+        <li data-role="Administrator,Doctor"><a href="./records.html">Medical Records</a></li>
+        <li data-role="Administrator,Receptionist,Doctor"><a href="./doctors.html" aria-current="page">Doctors</a></li>
+        <li data-role="Administrator,Receptionist,Doctor"><a href="./departments.html">Departments</a></li>
+        <li data-role="Administrator"><a href="./users.html">Users</a></li>
+        
+      </ul>
+    </nav>
+    <div>
+      <button type="button" id="logout-btn" class="btn btn-danger">Logout</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="page-banner" class="banner hidden" role="alert"></div>
+
+    <section class="card" aria-labelledby="doctors-heading">
+      <h1 id="doctors-heading">Doctors</h1>
+
+      <div class="field" style="max-width: 360px;">
+        <label for="doctor-search">Search by ID or Name</label>
+        <input id="doctor-search" type="search" placeholder="Search doctors..." />
+      </div>
+
+      <div id="doctors-loading" class="hidden" aria-live="polite"></div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">ID</th>
+              <th scope="col">Name</th>
+              <th scope="col">Specialization</th>
+              <th scope="col">Department</th>
+              <th scope="col">Phone</th>
+              <th scope="col">Email</th>
+              <th scope="col" data-role="Administrator">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="doctors-tbody"></tbody>
+        </table>
+      </div>
+      <p id="doctors-empty" class="hidden">No doctors found.</p>
+    </section>
+
+    <section id="doctor-form-section" class="card hidden" data-role="Administrator" aria-labelledby="doctor-form-heading">
+      <h2 id="doctor-form-heading">Add Doctor</h2>
+      <form id="doctor-form" novalidate>
+        <input type="hidden" id="doctor-id" name="id" />
+        <div class="field">
+          <label for="doc-first-name">First Name</label>
+          <input id="doc-first-name" name="firstName" type="text" required />
+          <span class="field-error" data-error-for="firstName"></span>
+        </div>
+        <div class="field">
+          <label for="doc-last-name">Last Name</label>
+          <input id="doc-last-name" name="lastName" type="text" required />
+          <span class="field-error" data-error-for="lastName"></span>
+        </div>
+        <div class="field">
+          <label for="doc-specialization">Specialization</label>
+          <input id="doc-specialization" name="specialization" type="text" required />
+          <span class="field-error" data-error-for="specialization"></span>
+        </div>
+        <div class="field">
+          <label for="doc-department">Department</label>
+          <select id="doc-department" name="departmentId" required>
+            <option value="">Select Department</option>
+          </select>
+          <span class="field-error" data-error-for="departmentId"></span>
+        </div>
+        <div class="field">
+          <label for="doc-phone">Phone</label>
+          <input id="doc-phone" name="phone" type="text" />
+          <span class="field-error" data-error-for="phone"></span>
+        </div>
+        <div class="field">
+          <label for="doc-email">Email</label>
+          <input id="doc-email" name="email" type="email" />
+          <span class="field-error" data-error-for="email"></span>
+        </div>
+        <button type="submit" id="doctor-submit" class="btn btn-primary">Save Doctor</button>
+        <button type="button" id="doctor-cancel" class="btn btn-secondary hidden">Cancel Edit</button>
+      </form>
+    </section>
+  </main>
+
+  <script type="module" src="doctors.js"></script>
+</body>
+</html>

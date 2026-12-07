@@ -1,0 +1,21 @@
+# Disable directory browsing
+Options -Indexes
+
+# Redirect root URL to the login page
+DirectoryIndex frontend/login.html
+
+# Block direct HTTP access to sensitive configuration, internal includes, and SQL files
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteRule ^(config|includes|sql|tools|tests)/ - [F,L]
+</IfModule>
+
+# Block hidden files (e.g., .gitignore, .env)
+<FilesMatch "^\.">
+  Require all denied
+</FilesMatch>
+
+<FilesMatch "\.(html)$">
+  Header set Cache-Control "no-store, no-cache, must-revalidate, max-age=0"
+  Header set Pragma "no-cache"
+</FilesMatch>

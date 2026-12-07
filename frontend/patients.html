@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Patients — Hospital Management System</title>
+  <link rel="stylesheet" href="./style.css?v=20261207-hover" />
+</head>
+<body>
+  <header class="app-header">
+    <a class="brand" href="./dashboard.html">
+  <span class="brand-text">
+    <span class="brand-main">Hospital</span>
+    <span class="typewriter-system">management system</span>
+  </span>
+</a>
+    <nav aria-label="Primary navigation">
+      <ul id="nav-list" class="nav-list">
+        <li><a href="./dashboard.html">Dashboard</a></li>
+        <li data-role="Administrator,Receptionist,Doctor"><a href="./patients.html" aria-current="page">Patients</a></li>
+        <li data-role="Administrator,Receptionist,Doctor"><a href="./appointments.html">Appointments</a></li>
+        <li data-role="Administrator,Doctor"><a href="./records.html">Medical Records</a></li>
+        <li data-role="Administrator,Receptionist,Doctor"><a href="./doctors.html">Doctors</a></li>
+        <li data-role="Administrator,Receptionist,Doctor"><a href="./departments.html">Departments</a></li>
+        <li data-role="Administrator"><a href="./users.html">Users</a></li>
+        
+      </ul>
+    </nav>
+    <div>
+      <button type="button" id="logout-btn" class="btn btn-danger">Logout</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="page-banner" class="banner hidden" role="alert"></div>
+
+    <section class="card" aria-labelledby="patients-heading">
+      <h1 id="patients-heading">Patients</h1>
+
+      <div class="field" style="max-width: 360px;">
+        <label for="patient-search">Search by ID or Name</label>
+        <input id="patient-search" type="search" placeholder="Search patients..." />
+      </div>
+
+      <div id="patients-loading" class="hidden" aria-live="polite"></div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">ID</th>
+              <th scope="col">Name</th>
+              <th scope="col">DOB</th>
+              <th scope="col">Gender</th>
+              <th scope="col">Blood Type</th>
+              <th scope="col">Phone</th>
+              <th scope="col">Email</th>
+              <th scope="col" data-role="Administrator,Receptionist">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="patients-tbody"></tbody>
+        </table>
+      </div>
+      <p id="patients-empty" class="hidden">No patients found.</p>
+    </section>
+
+    <section id="patient-form-section" class="card hidden" data-role="Administrator,Receptionist" aria-labelledby="patient-form-heading">
+      <h2 id="patient-form-heading">Add Patient</h2>
+      <form id="patient-form" novalidate>
+        <input type="hidden" id="patient-id" name="id" />
+        <div class="field">
+          <label for="pat-first-name">First Name</label>
+          <input id="pat-first-name" name="firstName" type="text" required />
+          <span class="field-error" data-error-for="firstName"></span>
+        </div>
+        <div class="field">
+          <label for="pat-last-name">Last Name</label>
+          <input id="pat-last-name" name="lastName" type="text" required />
+          <span class="field-error" data-error-for="lastName"></span>
+        </div>
+        <div class="field">
+          <label for="pat-dob">Date of Birth</label>
+          <input id="pat-dob" name="dateOfBirth" type="date" required />
+          <span class="field-error" data-error-for="dateOfBirth"></span>
+        </div>
+        <div class="field">
+          <label for="pat-gender">Gender</label>
+          <select id="pat-gender" name="gender" required>
+            <option value="">Select Gender</option>
+            <option value="Male">Male</option>
+            <option value="Female">Female</option>
+            <option value="Other">Other</option>
+          </select>
+          <span class="field-error" data-error-for="gender"></span>
+        </div>
+        <div class="field">
+          <label for="pat-blood">Blood Type</label>
+          <select id="pat-blood" name="bloodType">
+            <option value="">Select Blood Type</option>
+            <option value="A+">A+</option><option value="A-">A-</option>
+            <option value="B+">B+</option><option value="B-">B-</option>
+            <option value="AB+">AB+</option><option value="AB-">AB-</option>
+            <option value="O+">O+</option><option value="O-">O-</option>
+          </select>
+          <span class="field-error" data-error-for="bloodType"></span>
+        </div>
+        <div class="field">
+          <label for="pat-phone">Phone</label>
+          <input id="pat-phone" name="phone" type="text" />
+          <span class="field-error" data-error-for="phone"></span>
+        </div>
+        <div class="field">
+          <label for="pat-email">Email</label>
+          <input id="pat-email" name="email" type="email" />
+          <span class="field-error" data-error-for="email"></span>
+        </div>
+        <div class="field">
+          <label for="pat-address">Address</label>
+          <input id="pat-address" name="address" type="text" />
+          <span class="field-error" data-error-for="address"></span>
+        </div>
+        <button type="submit" id="patient-submit" class="btn btn-primary">Save Patient</button>
+        <button type="button" id="patient-cancel" class="btn btn-secondary hidden">Cancel Edit</button>
+      </form>
+    </section>
+  </main>
+
+  <script type="module" src="patients.js"></script>
+</body>
+</html>
