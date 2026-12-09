@@ -2,6 +2,7 @@
 require_once __DIR__ . '/../../includes/response.php';
 require_once __DIR__ . '/../../includes/auth.php';
 require_once __DIR__ . '/../../includes/db.php';
+require_once __DIR__ . '/../../includes/appointments.php';
 require_once __DIR__ . '/../../includes/validate.php';
 
 require_method('POST');
@@ -64,7 +65,14 @@ if (!empty($errors)) {
 
 $conn = db_connect();
 
-$existStmt = mysqli_prepare($conn, 'SELECT Status FROM Appointment WHERE AppointmentID = ?');
+if (!mysqli_begin_transaction($conn)) {
+    json_db_error($conn);
+}
+
+$existStmt = mysqli_prepare(
+    $conn,
+    'SELECT PatientID, DoctorID, Status FROM Appointment WHERE AppointmentID = ? FOR UPDATE'
+);
 if (!$existStmt) {
     json_db_error($conn, null);
 }
@@ -78,10 +86,31 @@ mysqli_stmt_free_result($existStmt);
 mysqli_stmt_close($existStmt);
 
 if (!$existRow) {
+    mysqli_rollback($conn);
     json_error('Appointment not found.', 404);
 }
 
 $effectiveStatus = $statusInput !== null ? $statusInput : $existRow['Status'];
+
+if ($effectiveStatus !== 'Completed') {
+    if (appointment_has_medical_record($conn, (int) $id)) {
+        mysqli_rollback($conn);
+        json_error('This appointment already has a medical record and must stay Completed.', 409);
+    }
+}
+
+if (
+    (int) $existRow['PatientID'] !== (int) $patientId
+    || (int) $existRow['DoctorID'] !== (int) $doctorId
+) {
+    if (appointment_has_medical_record($conn, (int) $id)) {
+        mysqli_rollback($conn);
+        json_error(
+            'Cannot change the patient or doctor for an appointment that has a medical record.',
+            409
+        );
+    }
+}
 
 $patStmt = mysqli_prepare($conn, 'SELECT CONCAT(FirstName, \' \', LastName) AS PatientName FROM Patient WHERE PatientID = ?');
 if (!$patStmt) {
@@ -117,6 +146,22 @@ if (!$docRow) {
     json_error('Validation failed.', 422, ['doctorId' => 'Referenced doctor does not exist.']);
 }
 
+// Lock both doctor rows in a stable order so concurrent bookings cannot pass the conflict check together.
+$doctorLockStmt = mysqli_prepare(
+    $conn,
+    'SELECT DoctorID FROM Doctor WHERE DoctorID IN (?, ?) ORDER BY DoctorID FOR UPDATE'
+);
+if (!$doctorLockStmt) {
+    json_db_error($conn);
+}
+mysqli_stmt_bind_param($doctorLockStmt, 'ii', $existRow['DoctorID'], $doctorId);
+if (!mysqli_stmt_execute($doctorLockStmt)) {
+    json_db_error($conn, $doctorLockStmt);
+}
+$doctorLockResult = mysqli_stmt_get_result($doctorLockStmt);
+mysqli_free_result($doctorLockResult);
+mysqli_stmt_close($doctorLockStmt);
+
 if ($effectiveStatus !== 'Cancelled') {
     $confSql = 'SELECT AppointmentID FROM Appointment
                 WHERE DoctorID = ? AND AppointmentDate = ? AND Status <> \'Cancelled\' AND AppointmentID <> ?
@@ -135,6 +180,7 @@ if ($effectiveStatus !== 'Cancelled') {
     mysqli_stmt_close($confStmt);
 
     if ($conflict) {
+        mysqli_rollback($conn);
         json_error('Schedule conflict: this doctor already has an active appointment at the selected date and time.', 409);
     }
 }
@@ -162,6 +208,9 @@ if (!mysqli_stmt_execute($stmt)) {
     json_db_error($conn, $stmt);
 }
 mysqli_stmt_close($stmt);
+if (!mysqli_commit($conn)) {
+    json_db_error($conn);
+}
 
 json_success([
     'appointmentId'   => (int) $id,

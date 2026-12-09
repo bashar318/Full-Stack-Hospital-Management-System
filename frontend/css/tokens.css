@@ -1,0 +1,49 @@
+/* Design tokens */
+:root {
+  color-scheme: light;
+  --crimson: #b8143d;
+  --crimson-deep: #7d0927;
+  --crimson-bright: #e01e52;
+  --rose-soft: #ffc2d1;
+  --rose-tint: #fff0f4;
+  --rose-border: #f2d2db;
+  --bg: #f6f8f9;
+  --surface: #ffffff;
+  --surface-muted: #f3f6f7;
+  --surface-hover: #f7f9fa;
+  --border: #e1e7ea;
+  --border-subtle: #edf1f3;
+  --border-strong: #cbd5da;
+  --ink: #1f1418;
+  --ink-muted: #6b5a60;
+  --success: #176b43;
+  --success-bg: #e8f5ee;
+  --success-border: #b6dcc6;
+  --warning: #8a5700;
+  --warning-bg: #fff5dc;
+  --warning-border: #ecd99e;
+  --info: #38536a;
+  --info-bg: #edf4f8;
+  --info-border: #c8d8e2;
+  --danger: #9e1236;
+  --danger-bg: #fff0f3;
+  --danger-border: #e6bac4;
+  --overlay: rgba(31, 20, 24, .34);
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 16px;
+  --space-4: 24px;
+  --space-5: 32px;
+  --space-6: 40px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-pill: 999px;
+  --shadow-sm: 0 1px 2px rgba(31, 20, 24, .04);
+  --shadow-md: 0 4px 14px rgba(31, 20, 24, .06);
+  --shadow-lg: 0 12px 32px rgba(31, 20, 24, .12);
+  --sidebar-width: 248px;
+  --topbar-height: 72px;
+  --focus-ring: 0 0 0 3px rgba(224, 30, 82, .2);
+}
+

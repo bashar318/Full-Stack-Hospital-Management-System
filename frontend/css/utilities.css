@@ -1,0 +1,26 @@
+/* Utilities */
+.tabular-nums,
+.kpi-value,
+tbody td,
+time,
+[data-numeric],
+input[type="number"],
+input[type="date"],
+input[type="datetime-local"] {
+  font-variant-numeric: tabular-nums;
+}
+
+.text-muted {
+  color: var(--ink-muted);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+

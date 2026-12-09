@@ -11,14 +11,18 @@ require_once __DIR__ . '/messages.php';
  * @param mixed $data
  * @param int   $statusCode
  */
-function json_success($data = null, int $statusCode = 200): void
+function json_success($data = null, int $statusCode = 200, array $meta = []): void
 {
     http_response_code($statusCode);
     header('Content-Type: application/json; charset=utf-8');
-    echo json_encode([
+    $payload = [
         'success' => true,
         'data'    => $data
-    ], JSON_UNESCAPED_UNICODE);
+    ];
+    if (!empty($meta)) {
+        $payload['meta'] = $meta;
+    }
+    echo json_encode($payload, JSON_UNESCAPED_UNICODE);
     exit;
 }
 

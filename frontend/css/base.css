@@ -1,0 +1,82 @@
+/* Base */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  min-width: 320px;
+  scroll-behavior: smooth;
+}
+
+body {
+  min-height: 100vh;
+  margin: 0;
+  color: var(--ink);
+  background: var(--bg);
+  font: 400 15px/1.55 Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button,
+[role="button"],
+[role="link"] {
+  min-height: 44px;
+}
+
+a {
+  color: var(--crimson);
+}
+
+:where(a, button, input:not([type="hidden"]), select, textarea, [role="button"], [role="link"], [tabindex]:not([tabindex="-1"])):focus-visible {
+  outline: 2px solid var(--crimson-bright);
+  outline-offset: 2px;
+  box-shadow: var(--focus-ring);
+}
+
+h1,
+h2,
+h3,
+p {
+  margin-top: 0;
+}
+
+h1,
+h2,
+h3 {
+  color: var(--ink);
+  font-weight: 700;
+  letter-spacing: -.025em;
+  line-height: 1.25;
+}
+
+h1 {
+  margin-bottom: var(--space-2);
+  font-size: clamp(25px, 2.2vw, 30px);
+}
+
+h2 {
+  margin-bottom: var(--space-4);
+  font-size: 20px;
+}
+
+h3 {
+  margin-bottom: var(--space-3);
+  font-size: 16px;
+}
+
+p {
+  color: var(--ink-muted);
+}
+
+.hidden {
+  display: none !important;
+}
+

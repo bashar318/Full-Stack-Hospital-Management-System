@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Users — Hospital Management System</title>
+  <link rel="stylesheet" href="../css/main.css" />
+  <link rel="stylesheet" href="../css/responsive.css" />
+</head>
+<body>
+  <header class="app-header" aria-label="Application header"></header>
+
+  <main class="container">
+    <div id="page-banner" class="banner hidden" role="alert"></div>
+
+    <div class="page-heading">
+      <div>
+        <h1 id="users-heading">User Accounts</h1>
+        <p>Manage staff access, roles, and account status.</p>
+      </div>
+      <button type="button" class="btn btn-primary" data-open-form="#users-form-section" data-role="Administrator">+ Create User</button>
+    </div>
+
+    <section class="card" aria-labelledby="users-heading">
+      <div class="field list-toolbar">
+        <label for="user-search">Search Users</label>
+        <input id="user-search" type="search" placeholder="Search username or full name..." />
+      </div>
+
+      <div id="users-loading" class="hidden" aria-live="polite"></div>
+      <span id="users-count" class="result-count" aria-live="polite"></span>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">ID</th>
+              <th scope="col">Username</th>
+              <th scope="col">Full Name</th>
+              <th scope="col">Role</th>
+              <th scope="col">Doctor ID</th>
+              <th scope="col">Status</th>
+              <th scope="col">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="users-tbody"></tbody>
+        </table>
+      </div>
+      <div id="users-empty" class="empty-state hidden"><h2>No users found</h2><p>Try a different search or create a staff account.</p><button type="button" class="btn btn-primary" data-open-form="#users-form-section" data-role="Administrator">Create user</button></div>
+    </section>
+
+    <section id="users-form-section" class="form-modal hidden" role="dialog" aria-modal="true" tabindex="-1" data-dialog data-role="Administrator" aria-labelledby="create-user-heading">
+      <h2 id="create-user-heading">Create User</h2>
+      <form id="create-user-form" class="form-grid" novalidate>
+        <p class="form-group-label">Account details</p>
+        <p class="form-section-help">Set the staff member's name and access role.</p>
+        <div class="field">
+          <label for="new-username">Username</label>
+          <input id="new-username" name="username" type="text" required />
+          <span class="field-error" data-error-for="username"></span>
+        </div>
+        <div class="field">
+          <label for="new-fullname">Full Name</label>
+          <input id="new-fullname" name="fullName" type="text" required />
+          <span class="field-error" data-error-for="fullName"></span>
+        </div>
+        <div class="field">
+          <label for="new-role">Role</label>
+          <select id="new-role" name="role" required>
+            <option value="Receptionist">Receptionist</option>
+            <option value="Doctor">Doctor</option>
+            <option value="Administrator">Administrator</option>
+          </select>
+          <span class="field-error" data-error-for="role"></span>
+        </div>
+        <div class="field">
+          <label for="new-doctor-id">Doctor ID (required for Doctor role)</label>
+          <input id="new-doctor-id" name="doctorId" type="number" min="1" />
+          <span class="field-error" data-error-for="doctorId"></span>
+        </div>
+        <p class="form-group-label">Initial credentials</p>
+        <p class="form-section-help">Share initial login credentials through a secure channel.</p>
+        <div class="field">
+          <label for="new-user-password">Initial Password (8–72 bytes, letter + digit)</label>
+          <input id="new-user-password" name="password" type="password" required />
+          <span class="field-error" data-error-for="password"></span>
+        </div>
+        <div class="form-actions">
+          <button type="submit" class="btn btn-primary">Create User</button>
+          <button type="button" class="btn btn-ghost" data-close-dialog>Cancel</button>
+        </div>
+      </form>
+    </section>
+  </main>
+
+  <script type="module" src="./users.js"></script>
+</body>
+</html>

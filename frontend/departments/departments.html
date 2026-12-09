@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Departments — Hospital Management System</title>
+  <link rel="stylesheet" href="../css/main.css" />
+  <link rel="stylesheet" href="../css/responsive.css" />
+</head>
+<body>
+  <header class="app-header" aria-label="Application header"></header>
+
+  <main class="container">
+    <div id="page-banner" class="banner hidden" role="alert"></div>
+
+    <div class="page-heading">
+      <div>
+        <h1 id="dept-heading">Departments</h1>
+        <p>Browse hospital departments and their contact details.</p>
+      </div>
+      <button type="button" class="btn btn-primary" data-open-form="#dept-form-section" data-role="Administrator">+ Add Department</button>
+    </div>
+
+    <section class="card" aria-labelledby="dept-heading">
+      <div class="field list-toolbar">
+        <label for="dept-search">Search by ID or Name</label>
+        <input id="dept-search" type="search" placeholder="e.g. Cardiology or 1" />
+      </div>
+
+      <div id="dept-loading" class="hidden" aria-live="polite"></div>
+      <span id="dept-count" class="result-count" aria-live="polite"></span>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">ID</th>
+              <th scope="col">Department Name</th>
+              <th scope="col">Location</th>
+              <th scope="col">Phone</th>
+              <th scope="col" data-role="Administrator">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="dept-tbody"></tbody>
+        </table>
+      </div>
+      <div id="dept-empty" class="empty-state hidden"><h2>No departments found</h2><p>Try a different search or create the first department.</p><button type="button" class="btn btn-primary" data-open-form="#dept-form-section" data-role="Administrator">Add a department</button></div>
+    </section>
+
+    <section id="dept-form-section" class="form-modal hidden" role="dialog" aria-modal="true" tabindex="-1" data-dialog data-role="Administrator" aria-labelledby="dept-form-heading">
+      <h2 id="dept-form-heading">Add Department</h2>
+      <form id="dept-form" class="form-grid" novalidate>
+        <input type="hidden" id="dept-id" name="id" />
+        <p class="form-group-label">Department details</p>
+        <p class="form-section-help">Use a clear name staff will recognize in assignments.</p>
+        <div class="field">
+          <label for="dept-name">Department Name</label>
+          <input id="dept-name" name="departmentName" type="text" required />
+          <span class="field-error" data-error-for="departmentName"></span>
+        </div>
+        <div class="field">
+          <label for="dept-location">Location</label>
+          <input id="dept-location" name="location" type="text" />
+          <span class="field-error" data-error-for="location"></span>
+        </div>
+        <div class="field">
+          <label for="dept-phone">Phone</label>
+          <input id="dept-phone" name="phone" type="text" />
+          <span class="field-error" data-error-for="phone"></span>
+        </div>
+        <div class="form-actions">
+          <button type="submit" id="dept-submit" class="btn btn-primary">Save Department</button>
+          <button type="button" id="dept-cancel" class="btn btn-ghost">Cancel</button>
+        </div>
+      </form>
+    </section>
+  </main>
+
+  <script type="module" src="./departments.js"></script>
+</body>
+</html>

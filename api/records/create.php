@@ -19,7 +19,7 @@ verify_csrf();
 $in = read_json_body();
 
 $appointmentId = isset($in['appointmentId']) ? filter_var($in['appointmentId'], FILTER_VALIDATE_INT) : false;
-$patientId     = isset($in['patientId']) ? filter_var($in['patientId'], FILTER_VALIDATE_INT) : false;
+$patientId     = isset($in['patientId']) ? filter_var($in['patientId'], FILTER_VALIDATE_INT) : null;
 $bodyDoctorId  = isset($in['doctorId']) ? filter_var($in['doctorId'], FILTER_VALIDATE_INT) : false;
 $recordDate    = isset($in['recordDate']) ? trim((string) $in['recordDate']) : '';
 
@@ -34,12 +34,12 @@ if (($appointmentId === false) or ($appointmentId <= 0)) {
     $errors['appointmentId'] = 'Valid appointment ID is required.';
 }
 
-if (($patientId === false) or ($patientId <= 0)) {
-    $errors['patientId'] = 'Valid patient ID is required.';
+if (($patientId !== null) && (($patientId === false) or ($patientId <= 0))) {
+    $errors['patientId'] = 'Valid patient ID is required when provided.';
 }
 
-if (($user['role'] === 'Administrator') && (($bodyDoctorId === false) or ($bodyDoctorId <= 0))) {
-    $errors['doctorId'] = 'Valid doctor ID is required.';
+if (isset($in['doctorId']) && (($bodyDoctorId === false) or ($bodyDoctorId <= 0))) {
+    $errors['doctorId'] = 'Valid doctor ID is required when provided.';
 }
 
 if ($recordDate === '') {
@@ -74,14 +74,18 @@ if (!empty($errors)) {
 }
 
 $conn = db_connect();
+if (!mysqli_begin_transaction($conn)) {
+    json_db_error($conn);
+}
 
-$apptSql = 'SELECT a.AppointmentID, a.PatientID, a.DoctorID, a.AppointmentDate,
+$apptSql = 'SELECT a.AppointmentID, a.PatientID, a.DoctorID, a.AppointmentDate, a.Status,
                    CONCAT(p.FirstName, \' \', p.LastName) AS PatientName,
                    CONCAT(d.FirstName, \' \', d.LastName) AS DoctorName
             FROM Appointment a
             INNER JOIN Patient p ON a.PatientID = p.PatientID
             INNER JOIN Doctor d ON a.DoctorID = d.DoctorID
-            WHERE a.AppointmentID = ?';
+            WHERE a.AppointmentID = ?
+            FOR UPDATE';
 $apptStmt = mysqli_prepare($conn, $apptSql);
 if (!$apptStmt) {
     json_db_error($conn, null);
@@ -96,25 +100,36 @@ mysqli_stmt_free_result($apptStmt);
 mysqli_stmt_close($apptStmt);
 
 if (!$apptRow) {
+    mysqli_rollback($conn);
     json_error('Validation failed.', 422, ['appointmentId' => 'Referenced appointment does not exist.']);
 }
 
 $apptPatientId = (int) $apptRow['PatientID'];
 $apptDoctorId  = (int) $apptRow['DoctorID'];
 
+if ($apptRow['Status'] !== 'Completed') {
+    mysqli_rollback($conn);
+    json_error('Medical records can only be created for completed appointments.', 422, [
+        'appointmentId' => 'Complete the appointment before creating its medical record.'
+    ]);
+}
+
 if ($user['role'] === 'Doctor') {
     if ($apptDoctorId !== $sessionDoctorId) {
+        mysqli_rollback($conn);
         json_error('You can only create medical records for your own appointments.', 403);
     }
     $effectiveDoctorId = $sessionDoctorId;
 } else {
-    $effectiveDoctorId = (int) $bodyDoctorId;
-    if ($effectiveDoctorId !== $apptDoctorId) {
+    if (($bodyDoctorId !== false) && ((int) $bodyDoctorId !== $apptDoctorId)) {
+        mysqli_rollback($conn);
         json_error('Validation failed.', 422, ['doctorId' => 'Doctor ID does not match the appointment doctor.']);
     }
+    $effectiveDoctorId = $apptDoctorId;
 }
 
-if ((int) $patientId !== $apptPatientId) {
+if (($patientId !== null) && ((int) $patientId !== $apptPatientId)) {
+    mysqli_rollback($conn);
     json_error('Validation failed.', 422, ['patientId' => 'Patient ID does not match the appointment patient.']);
 }
 
@@ -132,6 +147,7 @@ mysqli_stmt_free_result($dupStmt);
 mysqli_stmt_close($dupStmt);
 
 if ($dupRow) {
+    mysqli_rollback($conn);
     json_error('A medical record already exists for this appointment.', 409);
 }
 
@@ -145,7 +161,7 @@ if (!$stmt) {
 mysqli_stmt_bind_param(
     $stmt,
     'iiisssss',
-    $patientId,
+    $apptPatientId,
     $effectiveDoctorId,
     $appointmentId,
     $recordDate,
@@ -161,10 +177,13 @@ if (!mysqli_stmt_execute($stmt)) {
 
 $newId = (int) mysqli_insert_id($conn);
 mysqli_stmt_close($stmt);
+if (!mysqli_commit($conn)) {
+    json_db_error($conn);
+}
 
 json_success([
     'recordId'        => $newId,
-    'patientId'       => (int) $patientId,
+    'patientId'       => $apptPatientId,
     'patientName'     => $apptRow['PatientName'],
     'doctorId'        => $effectiveDoctorId,
     'doctorName'      => $apptRow['DoctorName'],

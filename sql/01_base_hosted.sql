@@ -186,15 +186,13 @@ CREATE TABLE `Users` (
                          `FullName` varchar(120) NOT NULL,
                          `Role` enum('Administrator','Receptionist','Doctor') NOT NULL,
                          `IsActive` tinyint(1) NOT NULL DEFAULT 1,
-                         `CreatedAt` timestamp NOT NULL DEFAULT current_timestamp(),
-                         `DoctorID` int(11) DEFAULT NULL,
-                         `MustChangePassword` tinyint(1) NOT NULL DEFAULT 0
+                         `CreatedAt` timestamp NOT NULL DEFAULT current_timestamp()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-INSERT INTO `Users` (`UserID`, `Username`, `PasswordHash`, `FullName`, `Role`, `IsActive`, `CreatedAt`, `DoctorID`, `MustChangePassword`) VALUES
-                                                                                                                                              (1, 'admin', '$2y$10$8FizBDe2RmYp7WjTpifL0.MQrwoMAMNjTjermLwtbimbgRiR85xU.', 'System Administrator', 'Administrator', 1, '2026-11-24 12:30:26', NULL, 0),
-                                                                                                                                              (2, 'receptionist', '$2y$10$.csCb4gxZYbwn9S0ZZUhReivEx4PYK2uPzecZ1VwjqVklu97gp5f6', 'Front Desk Receptionist', 'Receptionist', 1, '2026-11-24 12:30:26', NULL, 0),
-                                                                                                                                              (3, 'doctor1', '$2y$10$ElvjWoph5SUwj47RPFHXNe7DzizZsjKz3N91e8FoPrlt3Ckv7vRLe', 'Dr. Ahmad Khalil', 'Doctor', 1, '2026-11-24 12:30:26', 1, 0);
+INSERT INTO `Users` (`UserID`, `Username`, `PasswordHash`, `FullName`, `Role`, `IsActive`, `CreatedAt`) VALUES
+                                                                                                          (1, 'admin', '$2y$10$8FizBDe2RmYp7WjTpifL0.MQrwoMAMNjTjermLwtbimbgRiR85xU.', 'System Administrator', 'Administrator', 1, '2026-11-24 12:30:26'),
+                                                                                                          (2, 'receptionist', '$2y$10$.csCb4gxZYbwn9S0ZZUhReivEx4PYK2uPzecZ1VwjqVklu97gp5f6', 'Front Desk Receptionist', 'Receptionist', 1, '2026-11-24 12:30:26'),
+                                                                                                          (3, 'doctor1', '$2y$10$ElvjWoph5SUwj47RPFHXNe7DzizZsjKz3N91e8FoPrlt3Ckv7vRLe', 'Dr. Ahmad Khalil', 'Doctor', 1, '2026-11-24 12:30:26');
 
 -- --------------------------------------------------------
 -- Indexes for dumped tables
@@ -226,8 +224,7 @@ ALTER TABLE `Patient`
 
 ALTER TABLE `Users`
     ADD PRIMARY KEY (`UserID`),
-  ADD UNIQUE KEY `Username` (`Username`),
-  ADD UNIQUE KEY `DoctorID` (`DoctorID`);
+  ADD UNIQUE KEY `Username` (`Username`);
 
 -- --------------------------------------------------------
 -- AUTO_INCREMENT for dumped tables
@@ -266,9 +263,6 @@ ALTER TABLE `MedicalRecord`
     ADD CONSTRAINT `fk_record_appointment` FOREIGN KEY (`AppointmentID`) REFERENCES `Appointment` (`AppointmentID`) ON UPDATE CASCADE,
   ADD CONSTRAINT `fk_record_doctor` FOREIGN KEY (`DoctorID`) REFERENCES `Doctor` (`DoctorID`) ON UPDATE CASCADE,
                                                                                                                                                                                                                                           ADD CONSTRAINT `fk_record_patient` FOREIGN KEY (`PatientID`) REFERENCES `Patient` (`PatientID`) ON UPDATE CASCADE;
-
-ALTER TABLE `Users`
-    ADD CONSTRAINT `fk_users_doctor` FOREIGN KEY (`DoctorID`) REFERENCES `Doctor` (`DoctorID`) ON UPDATE CASCADE;
 
 COMMIT;
 

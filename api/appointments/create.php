@@ -93,6 +93,27 @@ if (!$docRow) {
     json_error('Validation failed.', 422, ['doctorId' => 'Referenced doctor does not exist.']);
 }
 
+if (!mysqli_begin_transaction($conn)) {
+    json_db_error($conn);
+}
+
+$lockStmt = mysqli_prepare($conn, 'SELECT DoctorID FROM Doctor WHERE DoctorID = ? FOR UPDATE');
+if (!$lockStmt) {
+    json_db_error($conn);
+}
+mysqli_stmt_bind_param($lockStmt, 'i', $doctorId);
+if (!mysqli_stmt_execute($lockStmt)) {
+    json_db_error($conn, $lockStmt);
+}
+$lockResult = mysqli_stmt_get_result($lockStmt);
+$lockedDoctor = mysqli_fetch_assoc($lockResult);
+mysqli_free_result($lockResult);
+mysqli_stmt_close($lockStmt);
+if (!$lockedDoctor) {
+    mysqli_rollback($conn);
+    json_error('Validation failed.', 422, ['doctorId' => 'Referenced doctor does not exist.']);
+}
+
 if ($status !== 'Cancelled') {
     $confSql = 'SELECT AppointmentID FROM Appointment
                 WHERE DoctorID = ? AND AppointmentDate = ? AND Status <> \'Cancelled\'
@@ -111,6 +132,7 @@ if ($status !== 'Cancelled') {
     mysqli_stmt_close($confStmt);
 
     if ($conflict) {
+        mysqli_rollback($conn);
         json_error('Schedule conflict: this doctor already has an active appointment at the selected date and time.', 409);
     }
 }
@@ -138,6 +160,9 @@ if (!mysqli_stmt_execute($stmt)) {
 
 $newId = (int) mysqli_insert_id($conn);
 mysqli_stmt_close($stmt);
+if (!mysqli_commit($conn)) {
+    json_db_error($conn);
+}
 
 json_success([
     'appointmentId'   => $newId,

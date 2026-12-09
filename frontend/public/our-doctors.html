@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Our Doctors — Hospital Management System</title>
+  <link rel="stylesheet" href="../css/main.css" />
+  <link rel="stylesheet" href="./our-doctors.css" />
+  <link rel="stylesheet" href="../css/responsive.css" />
+</head>
+<body>
+  <header class="public-header" aria-label="Public header"></header>
+
+  <main class="container">
+    <div class="page-heading">
+      <div>
+        <h1 id="public-doctors-heading">Our Doctors &amp; Departments</h1>
+        <p>Meet our medical specialists and find the right department for your care.</p>
+      </div>
+    </div>
+    <section class="card" aria-labelledby="public-doctors-heading">
+      <div class="list-toolbar">
+        <div class="field">
+          <label for="doctor-search">Search doctors</label>
+          <input id="doctor-search" type="search" placeholder="Name or specialty" />
+        </div>
+        <div class="field">
+          <label for="department-filter">Department</label>
+          <select id="department-filter" name="department">
+            <option value="">All Departments</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="public-banner" class="banner hidden" role="alert"></div>
+      <div id="public-loading" class="hidden" aria-live="polite"></div>
+      <div id="public-doctors-body" class="doctor-card-grid"></div>
+      <div id="public-empty" class="empty-state hidden">
+        <h2>No doctors found</h2>
+        <p>Try a different search or department.</p>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./our-doctors.js"></script>
+</body>
+</html>

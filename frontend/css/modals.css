@@ -1,0 +1,196 @@
+.form-modal {
+  display: flex;
+  flex-direction: column;
+  position: fixed;
+  z-index: 50;
+  inset-block-start: 50%;
+  left: 50%;
+  width: min(680px, calc(100vw - 32px));
+  max-height: min(90vh, 840px);
+  overflow: hidden;
+  transform: translate(-50%, -50%);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-5);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+  animation: form-modal-enter 180ms ease-out;
+}
+
+body:has(.form-modal:not(.hidden)) {
+  overflow: hidden;
+}
+
+body:has(.form-modal:not(.hidden))::before {
+  position: fixed;
+  z-index: 49;
+  inset: 0;
+  background: var(--overlay);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  content: "";
+  animation: fade-in 160ms ease-out;
+}
+
+.modal-close {
+  position: absolute;
+  inset-block-start: var(--space-4);
+  inset-inline-end: var(--space-4);
+  border: 0;
+  background: var(--surface-muted);
+  font-size: 22px;
+  transition: background-color 160ms ease, color 160ms ease;
+}
+
+.modal-close:hover {
+  background: var(--rose-tint);
+  color: var(--crimson-deep);
+}
+
+.form-modal[role="dialog"] {
+  outline: none;
+}
+
+.form-modal h2 {
+  flex: 0 0 auto;
+  border-bottom: 1px solid var(--border);
+  margin: 0 0 var(--space-3);
+  padding-block-end: var(--space-3);
+  padding-inline-end: 48px;
+}
+
+.form-modal form {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  gap: var(--space-3) var(--space-4);
+}
+
+.form-group-label {
+  grid-column: 1 / -1;
+  margin: var(--space-2) 0 0;
+  border-bottom: 1px solid var(--border-subtle);
+  padding-bottom: var(--space-2);
+  color: var(--ink-muted);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+
+.form-section-help {
+  grid-column: 1 / -1;
+  margin: -8px 0 4px;
+  color: var(--ink-muted);
+  font-size: 12px;
+}
+
+.form-actions {
+  position: sticky;
+  z-index: 1;
+  inset-block-end: 0;
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  border-top: 1px solid var(--border);
+  margin-block-start: var(--space-2);
+  padding-block: var(--space-3) 0;
+  background: var(--surface);
+}
+
+.form-actions button {
+  flex: 0 0 auto;
+  min-height: 44px;
+}
+
+.modal-backdrop {
+  position: fixed;
+  z-index: 70;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+  background: var(--overlay);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  animation: fade-in 160ms ease-out;
+}
+
+.modal-panel {
+  width: min(460px, 100%);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-5);
+  background: var(--surface);
+  box-shadow: var(--shadow-md);
+  animation: modal-panel-enter 180ms ease-out;
+}
+
+.modal-panel h2 {
+  border-bottom: 1px solid var(--border);
+  margin: 0 0 var(--space-3);
+  padding-block-end: var(--space-3);
+}
+
+.modal-panel p {
+  margin-bottom: var(--space-5);
+}
+
+.modal-symbol {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border-radius: 50%;
+  margin-bottom: var(--space-3);
+  background: var(--danger-bg);
+  color: var(--danger);
+  font-weight: 800;
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  border-top: 1px solid var(--border);
+  margin-block-start: var(--space-4);
+  padding-block-start: var(--space-3);
+}
+
+.modal-actions .btn {
+  min-width: 96px;
+}
+
+@keyframes form-modal-enter {
+  from {
+    opacity: 0;
+    transform: translate(-50%, calc(-50% + 8px));
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%);
+  }
+}
+
+@keyframes modal-panel-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.weather-attribution a {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  color: var(--crimson-deep);
+}
+

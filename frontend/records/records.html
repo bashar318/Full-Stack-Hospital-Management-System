@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Medical Records — Hospital Management System</title>
+  <link rel="stylesheet" href="../css/main.css" />
+  <link rel="stylesheet" href="../css/responsive.css" />
+</head>
+<body>
+  <header class="app-header" aria-label="Application header"></header>
+
+  <main class="container">
+    <div id="page-banner" class="banner hidden" role="alert"></div>
+
+    <div class="page-heading">
+      <div>
+        <h1 id="records-heading">Medical Records</h1>
+        <p>Review and maintain clinical notes linked to appointments.</p>
+      </div>
+      <button type="button" class="btn btn-primary" data-open-form="#record-form-section" data-role="Administrator,Doctor">+ Add Record</button>
+    </div>
+
+    <section class="card" aria-labelledby="records-heading">
+      <div class="list-toolbar">
+        <div class="field">
+          <label for="rec-filter-patient">Patient (ID or Name)</label>
+          <input id="rec-filter-patient" type="search" />
+        </div>
+        <div class="field">
+          <label for="rec-filter-appt">Appointment ID</label>
+          <input id="rec-filter-appt" type="search" />
+        </div>
+        <div class="field">
+          <label for="rec-filter-q">Keyword</label>
+          <input id="rec-filter-q" type="search" />
+        </div>
+      </div>
+
+      <div id="records-loading" class="hidden" aria-live="polite"></div>
+      <span id="records-count" class="result-count" aria-live="polite"></span>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">ID</th>
+              <th scope="col">Appointment</th>
+              <th scope="col">Patient</th>
+              <th scope="col">Doctor</th>
+              <th scope="col">Date</th>
+              <th scope="col">Diagnosis</th>
+              <th scope="col">Treatment</th>
+              <th scope="col">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="records-tbody"></tbody>
+        </table>
+      </div>
+      <div id="records-empty" class="empty-state hidden"><h2>No medical records found</h2><p>Records will appear here after they are added to an appointment.</p><button type="button" class="btn btn-primary" data-open-form="#record-form-section" data-role="Administrator,Doctor">Create a record</button></div>
+    </section>
+
+    <section id="record-form-section" class="form-modal hidden" role="dialog" aria-modal="true" tabindex="-1" data-dialog data-role="Administrator,Doctor" aria-labelledby="record-form-heading">
+      <h2 id="record-form-heading">Create Medical Record</h2>
+      <form id="record-form" class="form-grid" novalidate>
+        <input type="hidden" id="record-id" name="id" />
+        <p class="form-group-label">Appointment and patient</p>
+        <p class="form-section-help">Choose a completed appointment. Patient and doctor details are filled from that visit.</p>
+        <div class="field">
+          <label for="rec-appt-search">Completed appointment</label>
+          <input id="rec-appt-search" type="search" list="rec-appt-options" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="rec-appt-options" aria-describedby="rec-appt-status rec-appt-error" required />
+          <datalist id="rec-appt-options"></datalist>
+          <input id="rec-appt-id" name="appointmentId" type="hidden" />
+          <span id="rec-appt-status" class="search-select-status" role="status" aria-live="polite">Type a patient name, doctor name, or appointment ID.</span>
+          <span id="rec-appt-error" class="field-error" data-error-for="appointmentId"></span>
+        </div>
+        <div class="field">
+          <label for="rec-patient-name">Patient</label>
+          <input id="rec-patient-name" name="patientName" type="text" readonly aria-readonly="true" />
+        </div>
+        <div class="field">
+          <label for="rec-doctor-name">Doctor</label>
+          <input id="rec-doctor-name" name="doctorName" type="text" readonly aria-readonly="true" />
+        </div>
+        <div class="field">
+          <label for="rec-date">Record Date</label>
+          <input id="rec-date" name="recordDate" type="date" required />
+          <span class="field-error" data-error-for="recordDate"></span>
+        </div>
+        <p class="form-group-label">Clinical details</p>
+        <p class="form-section-help">Keep the clinical notes concise and relevant to care.</p>
+        <div class="field">
+          <label for="rec-symptoms">Symptoms</label>
+          <textarea id="rec-symptoms" name="symptoms" rows="2"></textarea>
+          <span class="field-error" data-error-for="symptoms"></span>
+        </div>
+        <div class="field">
+          <label for="rec-diagnosis">Diagnosis</label>
+          <textarea id="rec-diagnosis" name="diagnosis" rows="2"></textarea>
+          <span class="field-error" data-error-for="diagnosis"></span>
+        </div>
+        <div class="field">
+          <label for="rec-treatment">Treatment</label>
+          <textarea id="rec-treatment" name="treatment" rows="2"></textarea>
+          <span class="field-error" data-error-for="treatment"></span>
+        </div>
+        <div class="field">
+          <label for="rec-notes">Notes</label>
+          <textarea id="rec-notes" name="notes" rows="2"></textarea>
+          <span class="field-error" data-error-for="notes"></span>
+        </div>
+        <div class="form-actions">
+          <button type="submit" id="record-submit" class="btn btn-primary">Save Record</button>
+          <button type="button" id="record-cancel" class="btn btn-ghost">Cancel</button>
+        </div>
+      </form>
+    </section>
+  </main>
+
+  <script type="module" src="./records.js"></script>
+</body>
+</html>
