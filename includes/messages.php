@@ -6,6 +6,7 @@
 const MSG_INVALID_CREDENTIALS   = 'Invalid username or password.';
 const MSG_ACCOUNT_INACTIVE      = 'Your account is inactive. Please contact an administrator.';
 const MSG_UNAUTHORIZED          = 'Authentication required. Please log in.';
+const MSG_SESSION_EXPIRED       = 'Your session has expired. Please log in again.';
 const MSG_FORBIDDEN             = 'You do not have permission to perform this action.';
 const MSG_PERMISSIONS_CHANGED   = 'Your permissions or account status changed. Please log in again.';
 const MSG_MUST_CHANGE_PASSWORD  = 'You must change your password before accessing the system.';
@@ -44,6 +45,12 @@ function map_db_error(int $errno, string $error = ''): array
             return ['status' => 409, 'message' => $msg];
 
         case 1451: // Cannot delete or update a parent row: a foreign key constraint fails
+            if (stripos($error, 'fk_record_appointment') !== false) {
+                return [
+                    'status'  => 409,
+                    'message' => 'This appointment has a medical record and cannot be deleted.'
+                ];
+            }
             return [
                 'status'  => 409,
                 'message' => 'Cannot delete: this record is referenced by other data in the system.'

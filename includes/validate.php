@@ -156,6 +156,53 @@ function normalize_datetime(string $value): string
 }
 
 /**
+ * Validate optional list sorting and pagination parameters.
+ *
+ * Sort columns are supplied by each endpoint and are never taken from the request.
+ */
+function read_list_options(
+    array $sortColumns,
+    string $defaultSort,
+    int $defaultPageSize = 25,
+    string $defaultDirection = 'asc'
+): array {
+    $pageProvided = isset($_GET['page']) || isset($_GET['pageSize']);
+    $page = isset($_GET['page']) ? filter_var($_GET['page'], FILTER_VALIDATE_INT) : 1;
+    $pageSize = isset($_GET['pageSize']) ? filter_var($_GET['pageSize'], FILTER_VALIDATE_INT) : $defaultPageSize;
+    $sort = isset($_GET['sort']) ? trim((string) $_GET['sort']) : $defaultSort;
+    $direction = isset($_GET['direction'])
+        ? strtolower(trim((string) $_GET['direction']))
+        : strtolower($defaultDirection);
+
+    $errors = [];
+    if ($page === false || $page < 1) {
+        $errors['page'] = 'Page must be a positive integer.';
+    }
+    if ($pageSize === false || $pageSize < 1 || $pageSize > 100) {
+        $errors['pageSize'] = 'Page size must be between 1 and 100.';
+    }
+    if (!array_key_exists($sort, $sortColumns)) {
+        $errors['sort'] = 'Unsupported sort column.';
+    }
+    if (!in_array($direction, ['asc', 'desc'], true)) {
+        $errors['direction'] = 'Sort direction must be asc or desc.';
+    }
+    if (!empty($errors)) {
+        json_error('Invalid list options.', 422, $errors);
+    }
+
+    return [
+        'page' => (int) $page,
+        'pageSize' => (int) $pageSize,
+        'offset' => ((int) $page - 1) * (int) $pageSize,
+        'sortColumn' => $sortColumns[$sort],
+        'sort' => $sort,
+        'direction' => strtoupper($direction),
+        'paginate' => $pageProvided,
+    ];
+}
+
+/**
  * Validate password policy:
  * - At least 8 characters
  * - At most 72 bytes (UTF-8; BCrypt truncates beyond 72 bytes)
@@ -166,6 +213,7 @@ function validate_password_policy(string $password): ?string
     if ($password === '') {
         return 'Password is required.';
     }
+
     if (mb_strlen($password, 'UTF-8') < 8) {
         return 'Password must be at least 8 characters long.';
     }

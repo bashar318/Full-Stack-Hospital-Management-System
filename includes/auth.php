@@ -20,8 +20,7 @@ function start_secure_session(): void
     ini_set('session.use_strict_mode', '1');
     ini_set('session.use_only_cookies', '1');
 
-    $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
-               || (($_SERVER['SERVER_PORT'] ?? null) == 443);
+    $isHttps = is_https_request();
 
     session_set_cookie_params([
         'lifetime' => 0,
@@ -33,6 +32,85 @@ function start_secure_session(): void
     ]);
 
     session_start();
+}
+
+function is_https_request(): bool
+{
+    $forwardedProto = explode(',', (string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? ''), 2)[0];
+
+    return (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off')
+        || (($_SERVER['SERVER_PORT'] ?? null) == 443)
+        || strtolower(trim($forwardedProto)) === 'https';
+}
+
+function get_client_ip(): string
+{
+    $remoteAddress = trim((string) ($_SERVER['REMOTE_ADDR'] ?? ''));
+    if (filter_var($remoteAddress, FILTER_VALIDATE_IP) === false) {
+        return '0.0.0.0';
+    }
+
+    if (is_private_proxy_ip($remoteAddress)) {
+        $forwardedFor = explode(',', (string) ($_SERVER['HTTP_X_FORWARDED_FOR'] ?? ''), 2)[0];
+        $forwardedFor = trim($forwardedFor);
+        if (filter_var($forwardedFor, FILTER_VALIDATE_IP) !== false) {
+            return $forwardedFor;
+        }
+    }
+
+    return $remoteAddress;
+}
+
+function is_private_proxy_ip(string $address): bool
+{
+    $packedAddress = inet_pton($address);
+    if ($packedAddress === false) {
+        return false;
+    }
+
+    if (strlen($packedAddress) === 4) {
+        $firstOctet = ord($packedAddress[0]);
+        $secondOctet = ord($packedAddress[1]);
+
+        return filter_var($address, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE) === false
+            || $firstOctet === 127
+            || ($firstOctet === 169 && $secondOctet === 254)
+            || ($firstOctet === 100 && $secondOctet >= 64 && $secondOctet <= 127);
+    }
+
+    $mappedIpv4Prefix = str_repeat("\0", 10) . "\xff\xff";
+    if (substr($packedAddress, 0, 12) === $mappedIpv4Prefix) {
+        $mappedAddress = inet_ntop(substr($packedAddress, 12));
+        return $mappedAddress !== false && is_private_proxy_ip($mappedAddress);
+    }
+
+    return ($packedAddress === str_repeat("\0", 15) . "\1")
+        || ((ord($packedAddress[0]) & 0xfe) === 0xfc)
+        || (ord($packedAddress[0]) === 0xfe && (ord($packedAddress[1]) & 0xc0) === 0x80);
+}
+
+function login_attempt_key(string $username): string
+{
+    return hash('sha256', strtolower($username) . '|' . get_client_ip());
+}
+
+function session_is_expired(array $session, ?int $now = null): bool
+{
+    $createdAt = filter_var($session['created_at'] ?? null, FILTER_VALIDATE_INT);
+    $lastActivity = filter_var($session['last_activity'] ?? null, FILTER_VALIDATE_INT);
+    $now = $now ?? time();
+
+    if ($createdAt === false || $lastActivity === false || $createdAt <= 0 || $lastActivity <= 0) {
+        return true;
+    }
+
+    if ($createdAt > $now || $lastActivity > $now) {
+        return true;
+    }
+
+    return $lastActivity < $createdAt
+        || ($now - $lastActivity) >= (30 * 60)
+        || ($now - $createdAt) >= (8 * 60 * 60);
 }
 
 /**
@@ -98,6 +176,12 @@ function require_login(bool $allowMustChangePassword = false): array
     if (empty($_SESSION['user_id']) || empty($_SESSION['role'])) {
         json_error(MSG_UNAUTHORIZED, 401);
     }
+
+    if (session_is_expired($_SESSION)) {
+        destroy_session();
+        json_error(MSG_SESSION_EXPIRED, 401);
+    }
+    $_SESSION['last_activity'] = time();
 
     $userId        = (int)$_SESSION['user_id'];
     $sessionRole   = (string)$_SESSION['role'];
@@ -179,16 +263,86 @@ function require_doctor_id(): int
 }
 
 /**
- * Check if login attempts for username + IP are currently throttled (5 failures -> 5 min lockout).
+ * Lock this username/IP pair while checking credentials so simultaneous failures count once each.
  */
 function check_login_throttle(string $username): void
 {
-    start_secure_session();
-    $key = hash('sha256', strtolower($username) . '|' . ($_SERVER['REMOTE_ADDR'] ?? '0.0.0.0'));
-    $attempts = $_SESSION['login_attempts'][$key] ?? ['count' => 0, 'locked_until' => 0];
+    $conn = db_connect();
+    if (!mysqli_begin_transaction($conn)) {
+        json_db_error($conn);
+    }
 
-    if ($attempts['locked_until'] > time()) {
+    $cleanup = mysqli_prepare(
+        $conn,
+        'DELETE FROM LoginAttempts
+         WHERE LastAttemptAt < DATE_SUB(NOW(), INTERVAL 1 DAY)
+           AND (LockedUntil IS NULL OR LockedUntil <= NOW())'
+    );
+    if (!$cleanup) {
+        json_db_error($conn);
+    }
+    if (!mysqli_stmt_execute($cleanup)) {
+        json_db_error($conn, $cleanup);
+    }
+    mysqli_stmt_close($cleanup);
+
+    $key = login_attempt_key($username);
+    $insert = mysqli_prepare(
+        $conn,
+        'INSERT IGNORE INTO LoginAttempts (AttemptKey, FailureCount, LockedUntil, LastAttemptAt)
+         VALUES (?, 0, NULL, NOW())'
+    );
+    if (!$insert) {
+        json_db_error($conn);
+    }
+    mysqli_stmt_bind_param($insert, 's', $key);
+    if (!mysqli_stmt_execute($insert)) {
+        json_db_error($conn, $insert);
+    }
+    mysqli_stmt_close($insert);
+
+    $select = mysqli_prepare(
+        $conn,
+        'SELECT FailureCount, LockedUntil, (LockedUntil > NOW()) AS IsLocked
+         FROM LoginAttempts
+         WHERE AttemptKey = ?
+         FOR UPDATE'
+    );
+    if (!$select) {
+        json_db_error($conn);
+    }
+    mysqli_stmt_bind_param($select, 's', $key);
+    if (!mysqli_stmt_execute($select)) {
+        json_db_error($conn, $select);
+    }
+    $result = mysqli_stmt_get_result($select);
+    $attempt = mysqli_fetch_assoc($result);
+    mysqli_free_result($result);
+    mysqli_stmt_close($select);
+
+    if (!$attempt) {
+        json_db_error($conn);
+    }
+    if ((int) $attempt['IsLocked'] === 1) {
+        mysqli_commit($conn);
         json_error(MSG_TOO_MANY_ATTEMPTS, 429);
+    }
+
+    if ($attempt['LockedUntil'] !== null) {
+        $reset = mysqli_prepare(
+            $conn,
+            'UPDATE LoginAttempts
+             SET FailureCount = 0, LockedUntil = NULL
+             WHERE AttemptKey = ?'
+        );
+        if (!$reset) {
+            json_db_error($conn);
+        }
+        mysqli_stmt_bind_param($reset, 's', $key);
+        if (!mysqli_stmt_execute($reset)) {
+            json_db_error($conn, $reset);
+        }
+        mysqli_stmt_close($reset);
     }
 }
 
@@ -197,20 +351,42 @@ function check_login_throttle(string $username): void
  */
 function record_login_failure(string $username): void
 {
-    start_secure_session();
-    $key = hash('sha256', strtolower($username) . '|' . ($_SERVER['REMOTE_ADDR'] ?? '0.0.0.0'));
-    $attempts = $_SESSION['login_attempts'][$key] ?? ['count' => 0, 'locked_until' => 0];
+    $key = login_attempt_key($username);
+    $conn = db_connect();
+    $select = mysqli_prepare($conn, 'SELECT FailureCount FROM LoginAttempts WHERE AttemptKey = ? FOR UPDATE');
+    if (!$select) {
+        json_db_error($conn);
+    }
+    mysqli_stmt_bind_param($select, 's', $key);
+    if (!mysqli_stmt_execute($select)) {
+        json_db_error($conn, $select);
+    }
+    $result = mysqli_stmt_get_result($select);
+    $attempt = mysqli_fetch_assoc($result);
+    mysqli_free_result($result);
+    mysqli_stmt_close($select);
 
-    if ($attempts['locked_until'] > 0 && $attempts['locked_until'] <= time()) {
-        $attempts = ['count' => 0, 'locked_until' => 0];
+    if (!$attempt) {
+        json_db_error($conn);
     }
 
-    $attempts['count']++;
-    if ($attempts['count'] >= 5) {
-        $attempts['locked_until'] = time() + 300; // 5 minutes lockout
+    $failureCount = (int) $attempt['FailureCount'] + 1;
+    $update = mysqli_prepare(
+        $conn,
+        'UPDATE LoginAttempts
+         SET FailureCount = ?, LockedUntil = IF(? >= 5, DATE_ADD(NOW(), INTERVAL 5 MINUTE), NULL),
+             LastAttemptAt = NOW()
+         WHERE AttemptKey = ?'
+    );
+    if (!$update) {
+        json_db_error($conn);
     }
-
-    $_SESSION['login_attempts'][$key] = $attempts;
+    mysqli_stmt_bind_param($update, 'iis', $failureCount, $failureCount, $key);
+    if (!mysqli_stmt_execute($update)) {
+        json_db_error($conn, $update);
+    }
+    mysqli_stmt_close($update);
+    mysqli_commit($conn);
 }
 
 /**
@@ -218,7 +394,16 @@ function record_login_failure(string $username): void
  */
 function clear_login_failures(string $username): void
 {
-    start_secure_session();
-    $key = hash('sha256', strtolower($username) . '|' . ($_SERVER['REMOTE_ADDR'] ?? '0.0.0.0'));
-    unset($_SESSION['login_attempts'][$key]);
+    $key = login_attempt_key($username);
+    $conn = db_connect();
+    $stmt = mysqli_prepare($conn, 'DELETE FROM LoginAttempts WHERE AttemptKey = ?');
+    if (!$stmt) {
+        json_db_error($conn);
+    }
+    mysqli_stmt_bind_param($stmt, 's', $key);
+    if (!mysqli_stmt_execute($stmt)) {
+        json_db_error($conn, $stmt);
+    }
+    mysqli_stmt_close($stmt);
+    mysqli_commit($conn);
 }

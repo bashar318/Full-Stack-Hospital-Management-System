@@ -5,13 +5,8 @@
 --   users whose passwords were reset by an administrator are forced to choose
 --   a new password upon their next login.
 --
--- Execution Order:
---   1. Run the original course script (Hospital_Management_Database.sql).
---   2. Run 02_users_migration.sql.
---   3. Run this migration script (03_must_change_password.sql).
---   4. Run edu.bethlehem.hospital.util.PasswordSeeder to populate BCrypt hashes.
+-- Import after 02_users_migration.sql with the target database selected.
+-- This migration runs once on a fresh database.
 -- ============================================================================
-
-USE HospitalDB;
 
 ALTER TABLE Users ADD COLUMN MustChangePassword BOOLEAN NOT NULL DEFAULT FALSE;

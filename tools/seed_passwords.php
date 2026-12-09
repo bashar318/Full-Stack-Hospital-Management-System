@@ -1,22 +1,36 @@
 <?php
+if (PHP_SAPI !== 'cli') {
+    http_response_code(403);
+    exit('This utility can only be run from the command line.');
+}
+
 /**
  * One-time Password Seeder for Demo Accounts
  * Ported from Java PasswordSeeder.
  *
- * Usage (CLI):     php tools/seed_passwords.php
- * Usage (Browser): http://localhost/hospital-web/tools/seed_passwords.php
+ * Usage (CLI):     Set HMS_SEED_ADMIN_PASSWORD, HMS_SEED_RECEPTIONIST_PASSWORD,
+ *                  and HMS_SEED_DOCTOR_PASSWORD, then run php tools/seed_passwords.php.
  * SECURITY: Delete this file from production hosting after running!
  */
+
+$passwordVariables = [
+    'admin'        => 'HMS_SEED_ADMIN_PASSWORD',
+    'receptionist' => 'HMS_SEED_RECEPTIONIST_PASSWORD',
+    'doctor1'      => 'HMS_SEED_DOCTOR_PASSWORD',
+];
+$demoAccounts = [];
+
+foreach ($passwordVariables as $username => $variable) {
+    $password = getenv($variable);
+    if ($password === false || $password === '') {
+        exit("Set the {$variable} environment variable before running this utility.\n");
+    }
+    $demoAccounts[$username] = $password;
+}
 
 require_once __DIR__ . '/../includes/db.php';
 
 $conn = db_connect();
-
-$demoAccounts = [
-    'admin'        => 'Admin1234',
-    'receptionist' => 'Recep1234',
-    'doctor1'      => 'Doctor1234',
-];
 
 $stmt = mysqli_prepare(
     $conn,
@@ -27,7 +41,6 @@ if (!$stmt) {
     die('Prepare failed: ' . mysqli_error($conn) . PHP_EOL);
 }
 
-header('Content-Type: text/plain; charset=utf-8');
 echo "Seeding demo user passwords...\n\n";
 
 foreach ($demoAccounts as $username => $plainPassword) {

@@ -1,30 +1,40 @@
 <?php
+if (PHP_SAPI !== 'cli') {
+    http_response_code(403);
+    exit('This test suite can only be run from the command line.');
+}
+
 /**
  * Automated Integration & Security Test Suite for SWER353 Hospital Management System
  * Usage:
  *   CLI:     php tests/run_tests.php http://localhost/Full-Stack-Hospital-Management-System
- *   Browser: http://localhost/Full-Stack-Hospital-Management-System/tests/run_tests.php
  *
  * WARNING: Run ONLY on a local/staging test database! Delete tests/ before production deployment.
  */
 
-$isCli = (PHP_SAPI === 'cli');
-if (!$isCli) {
-    header('Content-Type: text/plain; charset=utf-8');
-}
+require_once __DIR__ . '/../includes/auth.php';
 
-// Configuration (Update credentials if you changed default seeded passwords)
-$baseUrl = $isCli && isset($argv[1])
+$baseUrl = isset($argv[1])
     ? rtrim($argv[1], '/')
-    : ($isCli
-        ? 'http://localhost/Full-Stack-Hospital-Management-System'
-        : rtrim(((!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http') . '://' . $_SERVER['HTTP_HOST'] . dirname(dirname($_SERVER['SCRIPT_NAME'])), '/'));
+    : 'http://localhost/Full-Stack-Hospital-Management-System';
 
-$accounts = [
-    'admin'        => ['username' => 'admin',        'password' => 'Admin1234'],
-    'receptionist' => ['username' => 'receptionist', 'password' => 'Recep1234'],
-    'doctor1'      => ['username' => 'doctor1',      'password' => 'Doctor1234'],
+$passwordVariables = [
+    'admin' => 'HMS_TEST_ADMIN_PASSWORD',
+    'receptionist' => 'HMS_TEST_RECEPTIONIST_PASSWORD',
+    'doctor1' => 'HMS_TEST_DOCTOR_PASSWORD',
 ];
+$accounts = [
+    'admin' => ['username' => 'admin'],
+    'receptionist' => ['username' => 'receptionist'],
+    'doctor1' => ['username' => 'doctor1'],
+];
+foreach ($passwordVariables as $role => $variable) {
+    $password = getenv($variable);
+    if ($password === false || $password === '') {
+        exit("ERROR: Set the {$variable} environment variable before running the test suite.\n");
+    }
+    $accounts[$role]['password'] = $password;
+}
 
 if (!function_exists('curl_init')) {
     exit("ERROR: PHP cURL extension is required. Enable extension=curl in php.ini.\n");
@@ -136,6 +146,89 @@ echo "=================================================================\n\n";
 
 $guest = new ApiClient($baseUrl);
 
+// Exercise the pure session and proxy-address helpers without changing a live session.
+$now = 2000000000;
+assert_test(
+    '1.5a',
+    'Session idle timeout expires after 30 minutes',
+    session_is_expired(['created_at' => $now - 3600, 'last_activity' => $now - 1800], $now)
+);
+assert_test(
+    '1.5b',
+    'Session absolute lifetime expires after eight hours',
+    session_is_expired(['created_at' => $now - 28800, 'last_activity' => $now - 1], $now)
+);
+assert_test(
+    '1.5c',
+    'A session within both lifetime limits remains valid',
+    !session_is_expired(['created_at' => $now - 3600, 'last_activity' => $now - 60], $now)
+);
+
+$originalServer = $_SERVER;
+$_SERVER['HTTPS'] = 'off';
+$_SERVER['SERVER_PORT'] = '80';
+$_SERVER['HTTP_X_FORWARDED_PROTO'] = 'HTTPS, http';
+$forwardedHttps = is_https_request();
+$_SERVER['REMOTE_ADDR'] = '10.0.0.8';
+$_SERVER['HTTP_X_FORWARDED_FOR'] = '198.51.100.25, 10.0.0.9';
+$privateProxyClientIp = get_client_ip();
+$_SERVER['REMOTE_ADDR'] = '8.8.8.8';
+$_SERVER['HTTP_X_FORWARDED_FOR'] = '1.1.1.1';
+$untrustedForwardedIp = get_client_ip();
+$_SERVER['REMOTE_ADDR'] = '203.0.113.8';
+$reservedForwardedIp = get_client_ip();
+$_SERVER = $originalServer;
+assert_test('1.5d', 'Forwarded HTTPS protocol is recognized case-insensitively', $forwardedHttps);
+assert_test('1.5e', 'Forwarded client IP is used only behind a private/proxy address', $privateProxyClientIp === '198.51.100.25' && $untrustedForwardedIp === '8.8.8.8' && $reservedForwardedIp === '203.0.113.8');
+
+// Front-end and deployment requirements that do not need a database fixture.
+$appointmentHtml = file_get_contents(__DIR__ . '/../frontend/appointments/appointments.html');
+$recordsHtml = file_get_contents(__DIR__ . '/../frontend/records/records.html');
+$recordsJs = file_get_contents(__DIR__ . '/../frontend/records/records.js');
+$authNavJs = file_get_contents(__DIR__ . '/../frontend/shared/auth-nav.js');
+$uiJs = file_get_contents(__DIR__ . '/../frontend/shared/ui.js');
+$crudHelpersJs = file_get_contents(__DIR__ . '/../frontend/shared/crud-helpers.js');
+$loginHtml = file_get_contents(__DIR__ . '/../frontend/auth/login.html');
+$publicDoctorsJs = file_get_contents(__DIR__ . '/../frontend/public/our-doctors.js');
+$htaccess = file_get_contents(__DIR__ . '/../.htaccess');
+$gitignore = file_get_contents(__DIR__ . '/../.gitignore');
+assert_test(
+    'UX-1',
+    'Appointment and record forms use searchable selectors and read-only derived record names',
+    is_string($appointmentHtml) && str_contains($appointmentHtml, 'appt-patient-search')
+        && str_contains($appointmentHtml, 'appt-doctor-search')
+        && is_string($recordsHtml) && str_contains($recordsHtml, 'rec-appt-search')
+        && str_contains($recordsHtml, 'name="patientName" type="text" readonly')
+    && str_contains($recordsHtml, 'name="doctorName" type="text" readonly')
+    && is_string($recordsJs) && str_contains($recordsJs, 'onSelect: (appointment) =>')
+    && str_contains($recordsJs, 'form.patientName.value = appointment?.patientName')
+    && is_string($crudHelpersJs) && str_contains($crudHelpersJs, 'onSelect?.(selected)')
+);
+assert_test(
+    'UX-2',
+    'Shared shell adds skip navigation and dialogs implement focus management',
+    is_string($authNavJs) && str_contains($authNavJs, 'Skip to main content')
+        && is_string($uiJs) && str_contains($uiJs, "event.key === 'Escape'")
+        && str_contains($uiJs, 'activeIsInside')
+);
+assert_test(
+    'UX-3',
+    'Tables have server-backed pagination/sorting and toast announcements; public directory remains linked and filterable',
+    is_string($crudHelpersJs) && str_contains($crudHelpersJs, 'Previous')
+        && str_contains($crudHelpersJs, 'aria-sort')
+        && str_contains($uiJs, "el.setAttribute('aria-live', 'polite')")
+        && is_string($loginHtml) && str_contains($loginHtml, '../public/our-doctors.html')
+        && is_string($publicDoctorsJs) && str_contains($publicDoctorsJs, 'filterDoctors')
+);
+assert_test(
+    'CFG-1',
+    'Header directives are guarded and tests are not ignored',
+    is_string($htaccess) && str_contains($htaccess, '<IfModule mod_headers.c>')
+        && is_string($gitignore) && !str_contains($gitignore, "tests/")
+        && !str_contains($gitignore, '.htaccess/')
+        && !str_contains($gitignore, '.gitignore/')
+);
+
 // --- SECTION 7 & 8: Public Endpoints & Unauthenticated Security ---
 $res = $guest->request('GET', '/api/public/doctors.php', null, false);
 $noSensitiveFields = true;
@@ -162,13 +255,28 @@ assert_test('8.1b', 'Unauthenticated request to users endpoint returns HTTP 401'
 $res = $guest->login('', '');
 assert_test('1.3', 'Empty credentials rejected (401 or 422)', in_array($res['status'], [401, 422], true), "Got HTTP {$res['status']}");
 
-$res = $guest->login('admin', 'WrongPass999');
+$invalidPassword = bin2hex(random_bytes(16));
+$res = $guest->login('admin', $invalidPassword);
 assert_test('1.2', 'Wrong password rejected with HTTP 401', $res['status'] === 401, "Got HTTP {$res['status']}");
+
+$throttleUser = 'throttle_' . bin2hex(random_bytes(6));
+$throttleStatuses = [];
+for ($attempt = 0; $attempt < 5; $attempt++) {
+    $throttleStatuses[] = $guest->login($throttleUser, $invalidPassword)['status'];
+}
+$locked = $guest->login($throttleUser, $invalidPassword);
+assert_test(
+    '1.4',
+    'Five database-backed login failures lock this username/IP pair for subsequent attempts',
+    count(array_filter($throttleStatuses, static function ($status): bool { return $status === 401; })) === 5
+        && $locked['status'] === 429,
+    'Failure statuses: ' . implode(',', $throttleStatuses) . '; lock status: ' . $locked['status']
+);
 
 // --- SECTION 2 & 8.3: Administrator & CSRF ---
 $admin = new ApiClient($baseUrl);
 $loginRes = $admin->login($accounts['admin']['username'], $accounts['admin']['password']);
-assert_test('1.1', 'Admin login succeeds (HTTP 200)', $loginRes['status'] === 200 && ($loginRes['json']['success'] ?? false) === true, "HTTP {$loginRes['status']} - Update \$accounts in run_tests.php if password was changed");
+assert_test('1.1', 'Admin login succeeds (HTTP 200)', $loginRes['status'] === 200 && ($loginRes['json']['success'] ?? false) === true, "HTTP {$loginRes['status']}");
 
 if ($loginRes['status'] === 200) {
     // 8.3 CSRF check
@@ -180,6 +288,121 @@ if ($loginRes['status'] === 200) {
         $r = $admin->request('GET', "/api/{$mod}/list.php");
         assert_test("2.1-{$mod}", "Admin can load {$mod} list", $r['status'] === 200 && ($r['json']['success'] ?? false) === true, "HTTP {$r['status']}");
     }
+
+    $patientsForAppointment = $admin->request('GET', '/api/patients/list.php')['json']['data'] ?? [];
+    $doctorsForAppointment = $admin->request('GET', '/api/doctors/list.php')['json']['data'] ?? [];
+    if (!empty($patientsForAppointment) && !empty($doctorsForAppointment)) {
+        $testPatientId = (int) $patientsForAppointment[0]['patientId'];
+        $testDoctorId = (int) $doctorsForAppointment[0]['doctorId'];
+        $testAppointmentDate = date('Y-m-d', strtotime('+10 years')) . ' 10:00:00';
+        $testAppointment = $admin->request('POST', '/api/appointments/create.php', [
+            'patientId' => $testPatientId,
+            'doctorId' => $testDoctorId,
+            'appointmentDate' => $testAppointmentDate,
+            'reason' => 'Session and record integrity test',
+            'status' => 'Scheduled',
+        ]);
+        $testAppointmentId = (int) ($testAppointment['json']['data']['appointmentId'] ?? 0);
+
+        if ($testAppointmentId > 0) {
+            $completeTestAppointment = $admin->request('POST', '/api/appointments/set_status.php', [
+                'id' => $testAppointmentId,
+                'status' => 'Completed',
+            ]);
+            $testRecord = $admin->request('POST', '/api/records/create.php', [
+                'appointmentId' => $testAppointmentId,
+                'recordDate' => date('Y-m-d'),
+                'symptoms' => 'Automated integrity test',
+                'diagnosis' => 'Test record',
+                'treatment' => 'No treatment',
+            ]);
+            $testRecordId = (int) ($testRecord['json']['data']['recordId'] ?? 0);
+
+            assert_test(
+                '2.8a',
+                'Test appointment can be completed and receive a medical record',
+                $completeTestAppointment['status'] === 200 && $testRecord['status'] === 201,
+                'Completion HTTP ' . $completeTestAppointment['status'] . '; record HTTP ' . $testRecord['status']
+            );
+
+            if ($testRecordId > 0) {
+                $cancelStatus = $admin->request('POST', '/api/appointments/set_status.php', [
+                    'id' => $testAppointmentId,
+                    'status' => 'Cancelled',
+                ]);
+                assert_test(
+                    '2.8b',
+                    'A completed appointment with a medical record cannot be cancelled',
+                    $cancelStatus['status'] === 409
+                        && ($cancelStatus['json']['message'] ?? '') === 'This appointment already has a medical record and must stay Completed.',
+                    'HTTP ' . $cancelStatus['status']
+                );
+
+                $cancelUpdate = $admin->request('POST', '/api/appointments/update.php', [
+                    'id' => $testAppointmentId,
+                    'patientId' => $testPatientId,
+                    'doctorId' => $testDoctorId,
+                    'appointmentDate' => $testAppointmentDate,
+                    'reason' => 'Attempted status change',
+                    'status' => 'Scheduled',
+                ]);
+                assert_test(
+                    '2.8c',
+                    'Appointment update cannot move a recorded appointment out of Completed',
+                    $cancelUpdate['status'] === 409
+                        && ($cancelUpdate['json']['message'] ?? '') === 'This appointment already has a medical record and must stay Completed.',
+                    'HTTP ' . $cancelUpdate['status']
+                );
+
+                $deleteAppointment = $admin->request('POST', '/api/appointments/delete.php', [
+                    'id' => $testAppointmentId,
+                ]);
+                assert_test(
+                    '2.8d',
+                    'Appointment with a medical record cannot be deleted',
+                    $deleteAppointment['status'] === 409
+                        && str_contains((string) ($deleteAppointment['json']['message'] ?? ''), 'medical record'),
+                    'HTTP ' . $deleteAppointment['status']
+                );
+
+                $admin->request('POST', '/api/records/delete.php', ['id' => $testRecordId]);
+            }
+
+            $admin->request('POST', '/api/appointments/delete.php', ['id' => $testAppointmentId]);
+        }
+    } else {
+        assert_test('2.8a', 'Appointment integrity fixtures are available', false, 'No patient or doctor rows found');
+    }
+
+    $pagedLists = [
+        'patients' => 'id',
+        'appointments' => 'date',
+        'records' => 'date',
+        'doctors' => 'id',
+        'departments' => 'name',
+        'users' => 'id',
+    ];
+    foreach ($pagedLists as $module => $sort) {
+        $pageRes = $admin->request(
+            'GET',
+            "/api/{$module}/list.php?page=1&pageSize=2&sort={$sort}&direction=desc"
+        );
+        $pageRows = $pageRes['json']['data'] ?? null;
+        $pageMeta = $pageRes['json']['meta'] ?? [];
+        assert_test(
+            "2.1-page-{$module}",
+            "Admin can sort and page {$module} with a two-row page",
+            $pageRes['status'] === 200 && is_array($pageRows) && count($pageRows) <= 2
+                && (int) ($pageMeta['pageSize'] ?? 0) === 2
+                && array_key_exists('total', $pageMeta),
+            "HTTP {$pageRes['status']}"
+        );
+    }
+
+    $badSort = $admin->request('GET', '/api/patients/list.php?page=1&pageSize=2&sort=PatientID%20DESC');
+    assert_test('2.1-sort-validation', 'Unknown sort expressions are rejected (HTTP 422)', $badSort['status'] === 422, "HTTP {$badSort['status']}");
+    $badPageSize = $admin->request('GET', '/api/appointments/list.php?page=1&pageSize=101');
+    assert_test('2.1-page-size-validation', 'Page sizes over 100 are rejected (HTTP 422)', $badPageSize['status'] === 422, "HTTP {$badPageSize['status']}");
 
     // 2.2 Department CRUD
     $deptCreate = $admin->request('POST', '/api/departments/create.php', [

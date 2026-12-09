@@ -1,0 +1,40 @@
+.doctor-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: var(--space-4);
+}
+
+.doctor-card {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+  min-height: 190px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  transition: border-color 160ms ease, background-color 160ms ease;
+}
+
+.doctor-card:hover {
+  border-color: var(--border-strong);
+  background: var(--surface-hover);
+}
+
+.doctor-avatar {
+  width: 44px;
+  height: 44px;
+  font-size: 14px;
+}
+
+.doctor-card h2 {
+  margin: var(--space-1) 0 0;
+  font-size: 16px;
+}
+
+.doctor-specialization {
+  margin: 0;
+  font-size: 13px;
+}
+

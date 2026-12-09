@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sign In — Hospital Management System</title>
+  <link rel="stylesheet" href="../css/main.css" />
+  <link rel="stylesheet" href="./login.css" />
+  <link rel="stylesheet" href="../css/responsive.css" />
+</head>
+<body>
+  <header class="public-header" aria-label="Public header"></header>
+
+  <main class="login-layout">
+    <section class="login-brand-panel" aria-label="Hospital Management System">
+      <a class="brand" href="../public/our-doctors.html" aria-label="Hospital home">
+        <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><rect width="40" height="40" rx="12" fill="currentColor"/><path d="M17 8h6v9h9v6h-9v9h-6v-9H8v-6h9z" fill="#fff"/></svg>
+        <span class="brand-text"><span class="brand-main">Hospital</span><span class="brand-caption">Management System</span></span>
+      </a>
+      <h2>Care, connected.</h2>
+      <p>A secure workspace for the people who care for our patients every day.</p>
+    </section>
+
+    <section class="login-form-panel">
+      <div class="login-form-card" aria-labelledby="login-heading">
+        <h1 id="login-heading">Welcome back</h1>
+        <p>Enter your staff credentials to access the hospital portal.</p>
+        <div id="login-banner" class="banner hidden" role="alert" aria-live="assertive"></div>
+        <form id="login-form" novalidate>
+          <div class="field">
+            <label for="username">Username</label>
+            <input id="username" name="username" type="text" autocomplete="username" required />
+            <span class="field-error" data-error-for="username"></span>
+          </div>
+          <div class="field">
+            <label for="password">Password</label>
+            <div class="password-field">
+              <input id="password" name="password" type="password" autocomplete="current-password" required />
+              <button type="button" class="password-toggle" aria-label="Show password" aria-pressed="false">Show</button>
+            </div>
+            <span class="field-error" data-error-for="password"></span>
+          </div>
+          <button type="submit" id="login-submit" class="btn btn-primary">Sign In</button>
+        </form>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="./login.js"></script>
+</body>
+</html>

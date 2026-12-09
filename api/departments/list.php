@@ -13,40 +13,83 @@ require_once __DIR__ . '/../../includes/validate.php';
 require_method('GET');
 require_role(['Administrator', 'Receptionist', 'Doctor']);
 
-$q    = clean_str($_GET['q'] ?? '');
-$conn = db_connect();
-
-if ($q === '') {
-    $rows = db_fetch_all(
-        $conn,
-        'SELECT DepartmentID, DepartmentName, Location, Phone
-         FROM Department
-         ORDER BY DepartmentName ASC'
-    );
-} elseif (ctype_digit($q)) {
-    $id   = (int)$q;
+$q = clean_str($_GET['q'] ?? '');
+$options = read_list_options([
+    'id' => 'DepartmentID',
+    'name' => 'DepartmentName',
+    'location' => 'Location',
+    'phone' => 'Phone',
+], 'name');
+$where = '';
+$types = '';
+$params = [];
+if ($q !== '') {
     $like = '%' . $q . '%';
-    $rows = db_fetch_all(
-        $conn,
-        'SELECT DepartmentID, DepartmentName, Location, Phone
-         FROM Department
-         WHERE DepartmentID = ? OR DepartmentName LIKE ?
-         ORDER BY DepartmentName ASC',
-        'is',
-        [$id, $like]
-    );
-} else {
-    $like = '%' . $q . '%';
-    $rows = db_fetch_all(
-        $conn,
-        'SELECT DepartmentID, DepartmentName, Location, Phone
-         FROM Department
-         WHERE DepartmentName LIKE ?
-         ORDER BY DepartmentName ASC',
-        's',
-        [$like]
-    );
+    if (ctype_digit($q)) {
+        $where = ' WHERE DepartmentID = ? OR DepartmentName LIKE ?';
+        $types = 'is';
+        $params = [(int) $q, $like];
+    } else {
+        $where = ' WHERE DepartmentName LIKE ?';
+        $types = 's';
+        $params = [$like];
+    }
 }
+
+$conn = db_connect();
+$meta = [];
+if ($options['paginate']) {
+    $countStmt = mysqli_prepare($conn, 'SELECT COUNT(*) AS Total FROM Department' . $where);
+    if (!$countStmt) {
+        json_db_error($conn);
+    }
+    if ($params) {
+        mysqli_stmt_bind_param($countStmt, $types, ...$params);
+    }
+    if (!mysqli_stmt_execute($countStmt)) {
+        json_db_error($conn, $countStmt);
+    }
+    $countResult = mysqli_stmt_get_result($countStmt);
+    $total = (int) mysqli_fetch_assoc($countResult)['Total'];
+    mysqli_free_result($countResult);
+    mysqli_stmt_close($countStmt);
+    $meta = [
+        'page' => $options['page'],
+        'pageSize' => $options['pageSize'],
+        'total' => $total,
+        'pages' => (int) ceil($total / $options['pageSize']),
+    ];
+}
+
+$sql = 'SELECT DepartmentID, DepartmentName, Location, Phone FROM Department'
+    . $where . ' ORDER BY ' . $options['sortColumn'] . ' ' . $options['direction'] . ', DepartmentID ASC';
+$queryTypes = $types;
+$queryParams = $params;
+if ($options['paginate']) {
+    $sql .= ' LIMIT ? OFFSET ?';
+    $queryTypes .= 'ii';
+    array_push($queryParams, $options['pageSize'], $options['offset']);
+}
+$stmt = mysqli_prepare($conn, $sql);
+if (!$stmt) {
+    json_db_error($conn);
+}
+if ($queryParams) {
+    mysqli_stmt_bind_param($stmt, $queryTypes, ...$queryParams);
+}
+if (!mysqli_stmt_execute($stmt)) {
+    json_db_error($conn, $stmt);
+}
+$result = mysqli_stmt_get_result($stmt);
+if (!$result) {
+    json_db_error($conn, $stmt);
+}
+$rows = [];
+while ($row = mysqli_fetch_assoc($result)) {
+    $rows[] = $row;
+}
+mysqli_free_result($result);
+mysqli_stmt_close($stmt);
 
 $data = array_map(static function (array $row): array {
     return [
@@ -57,4 +100,4 @@ $data = array_map(static function (array $row): array {
     ];
 }, $rows);
 
-json_success($data);
+json_success($data, 200, $meta);

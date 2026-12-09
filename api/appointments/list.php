@@ -20,6 +20,15 @@ $doctor   = isset($_GET['doctor']) ? trim((string) $_GET['doctor']) : '';
 $dateFrom = isset($_GET['dateFrom']) ? trim((string) $_GET['dateFrom']) : '';
 $dateTo   = isset($_GET['dateTo']) ? trim((string) $_GET['dateTo']) : '';
 $status   = isset($_GET['status']) ? trim((string) $_GET['status']) : '';
+$q        = isset($_GET['q']) ? trim((string) $_GET['q']) : '';
+$options  = read_list_options([
+    'id' => 'a.AppointmentID',
+    'patient' => 'p.LastName',
+    'doctor' => 'd.LastName',
+    'date' => 'a.AppointmentDate',
+    'reason' => 'a.Reason',
+    'status' => 'a.Status',
+], 'date', 25, 'desc');
 
 $errors = [];
 
@@ -47,15 +56,6 @@ if (!empty($errors)) {
 }
 
 $conn = db_connect();
-$sql = 'SELECT a.AppointmentID, a.PatientID,
-               CONCAT(p.FirstName, \' \', p.LastName) AS PatientName,
-               a.DoctorID,
-               CONCAT(d.FirstName, \' \', d.LastName) AS DoctorName,
-               a.AppointmentDate, a.Reason, a.Status
-        FROM Appointment a
-        INNER JOIN Patient p ON a.PatientID = p.PatientID
-        INNER JOIN Doctor d ON a.DoctorID = d.DoctorID';
-
 $where  = [];
 $types  = '';
 $params = [];
@@ -120,19 +120,72 @@ if ($status !== '') {
     $params[] = $status;
 }
 
-if (!empty($where)) {
-    $sql .= ' WHERE ' . implode(' AND ', $where);
+if ($q !== '') {
+    $like = '%' . $q . '%';
+    if (ctype_digit($q)) {
+        $where[] = '(a.AppointmentID = ? OR a.PatientID = ? OR a.DoctorID = ? OR p.FirstName LIKE ? OR p.LastName LIKE ?
+                    OR CONCAT(p.FirstName, \' \', p.LastName) LIKE ? OR d.FirstName LIKE ? OR d.LastName LIKE ?
+                    OR CONCAT(d.FirstName, \' \', d.LastName) LIKE ? OR a.Reason LIKE ?)';
+        $types .= 'iiisssssss';
+        $number = (int) $q;
+        array_push($params, $number, $number, $number, $like, $like, $like, $like, $like, $like, $like);
+    } else {
+        $where[] = '(p.FirstName LIKE ? OR p.LastName LIKE ? OR CONCAT(p.FirstName, \' \', p.LastName) LIKE ?
+                    OR d.FirstName LIKE ? OR d.LastName LIKE ? OR CONCAT(d.FirstName, \' \', d.LastName) LIKE ? OR a.Reason LIKE ?)';
+        $types .= 'sssssss';
+        array_push($params, $like, $like, $like, $like, $like, $like, $like);
+    }
 }
 
-$sql .= ' ORDER BY a.AppointmentDate DESC, a.AppointmentID DESC';
+$whereSql = empty($where) ? '' : ' WHERE ' . implode(' AND ', $where);
+$fromSql = ' FROM Appointment a
+             INNER JOIN Patient p ON a.PatientID = p.PatientID
+             INNER JOIN Doctor d ON a.DoctorID = d.DoctorID';
+$meta = [];
+if ($options['paginate']) {
+    $countStmt = mysqli_prepare($conn, 'SELECT COUNT(*) AS Total' . $fromSql . $whereSql);
+    if (!$countStmt) {
+        json_db_error($conn);
+    }
+    if ($params) {
+        mysqli_stmt_bind_param($countStmt, $types, ...$params);
+    }
+    if (!mysqli_stmt_execute($countStmt)) {
+        json_db_error($conn, $countStmt);
+    }
+    $countResult = mysqli_stmt_get_result($countStmt);
+    $total = (int) mysqli_fetch_assoc($countResult)['Total'];
+    mysqli_free_result($countResult);
+    mysqli_stmt_close($countStmt);
+    $meta = [
+        'page' => $options['page'],
+        'pageSize' => $options['pageSize'],
+        'total' => $total,
+        'pages' => (int) ceil($total / $options['pageSize']),
+    ];
+}
+
+$sql = 'SELECT a.AppointmentID, a.PatientID,
+               CONCAT(p.FirstName, \' \', p.LastName) AS PatientName,
+               a.DoctorID,
+               CONCAT(d.FirstName, \' \', d.LastName) AS DoctorName,
+               a.AppointmentDate, a.Reason, a.Status'
+    . $fromSql . $whereSql . ' ORDER BY ' . $options['sortColumn'] . ' ' . $options['direction'] . ', a.AppointmentID ' . $options['direction'];
+$queryTypes = $types;
+$queryParams = $params;
+if ($options['paginate']) {
+    $sql .= ' LIMIT ? OFFSET ?';
+    $queryTypes .= 'ii';
+    array_push($queryParams, $options['pageSize'], $options['offset']);
+}
 
 $stmt = mysqli_prepare($conn, $sql);
 if (!$stmt) {
     json_db_error($conn, null);
 }
 
-if (!empty($params)) {
-    mysqli_stmt_bind_param($stmt, $types, ...$params);
+if (!empty($queryParams)) {
+    mysqli_stmt_bind_param($stmt, $queryTypes, ...$queryParams);
 }
 
 if (!mysqli_stmt_execute($stmt)) {
@@ -161,4 +214,4 @@ while ($row = mysqli_fetch_assoc($result)) {
 mysqli_stmt_free_result($stmt);
 mysqli_stmt_close($stmt);
 
-json_success($appointments, 200);
+json_success($appointments, 200, $meta);

@@ -16,6 +16,32 @@ All endpoints return JSON (`Content-Type: application/json; charset=utf-8`):
   - `429` Too Many Login Attempts
   - `500` Internal Server Error
 - **CSRF Protection:** All authenticated `POST` requests must include the `X-CSRF-Token` header returned by `login.php` and `me.php`.
+- **Session lifetime:** Authenticated sessions expire after 30 minutes without activity or 8 hours from login, whichever occurs first. Expiration clears the session and returns `401`.
+
+### List sorting and pagination
+
+The protected `patients`, `appointments`, `records`, `doctors`, `departments`, and `users` `list.php` endpoints accept optional `page`, `pageSize`, `sort`, and `direction` query parameters. Page numbering starts at 1; `pageSize` defaults to 25 and is limited to 1–100. Sort keys are allowlisted per endpoint, and `direction` must be `asc` or `desc`.
+
+When `page` or `pageSize` is supplied, `data` remains an array and the response also includes:
+
+```json
+{
+  "success": true,
+  "data": [],
+  "meta": { "page": 1, "pageSize": 25, "total": 42, "pages": 2 }
+}
+```
+
+Requests without pagination parameters retain the existing unpaged array response. Sort keys are:
+
+| List endpoint | Sort keys |
+|---|---|
+| Patients | `id`, `name`, `firstName`, `lastName`, `dateOfBirth`, `gender`, `bloodType`, `phone`, `email` |
+| Appointments | `id`, `patient`, `doctor`, `date`, `reason`, `status` |
+| Records | `id`, `patient`, `doctor`, `appointment`, `date`, `diagnosis` |
+| Doctors | `id`, `name`, `firstName`, `lastName`, `specialization`, `department`, `phone`, `email` |
+| Departments | `id`, `name`, `location`, `phone` |
+| Users | `id`, `username`, `fullName`, `role`, `doctorId`, `status`, `createdAt` |
 
 ---
 
@@ -41,6 +67,9 @@ All endpoints return JSON (`Content-Type: application/json; charset=utf-8`):
     }
   }
   ```
+- **Throttle:** Failed attempts are stored in `LoginAttempts`, keyed by a SHA-256 hash of normalized username and client IP. Five failures lock that pair for five minutes; successful authentication clears its counter.
+- Session cookies are `HttpOnly`, `SameSite=Lax`, strict-mode, and `Secure` when HTTPS is detected directly or through the first `X-Forwarded-Proto` value.
+- The client IP uses `REMOTE_ADDR` unless it is a private/proxy address; then a valid first `X-Forwarded-For` value is used for the throttle key.
 - **Errors:** `401` Invalid credentials or inactive account, `422` Validation failed, `429` Too many failed attempts
 
 ### `POST /api/auth/logout.php`
@@ -51,7 +80,7 @@ All endpoints return JSON (`Content-Type: application/json; charset=utf-8`):
 ### `GET /api/auth/me.php`
 - **Auth:** Authenticated
 - **Response (200):** Same `user` object and `csrfToken` as `login.php`.
-- **Errors:** `401` Not logged in or session invalidated
+- **Errors:** `401` Not logged in, session invalidated, or session expired
 
 ### `POST /api/auth/change_password.php`
 - **Auth:** Authenticated *(Allowed even when `mustChangePassword` is `true`; requires `X-CSRF-Token`)*
@@ -305,7 +334,7 @@ All endpoints return JSON (`Content-Type: application/json; charset=utf-8`):
 
 ### `GET /api/appointments/list.php`
 - **Auth:** Administrator, Receptionist, Doctor *(Doctor sees only own appointments)*
-- **Query:** `?patient=<id-or-name>&doctor=<id-or-name>&dateFrom=YYYY-MM-DD&dateTo=YYYY-MM-DD&status=<Scheduled|Completed|Cancelled>` *(all optional)*
+- **Query:** `?patient=<id-or-name>&doctor=<id-or-name>&dateFrom=YYYY-MM-DD&dateTo=YYYY-MM-DD&status=<Scheduled|Completed|Cancelled>&q=<appointment/patient/doctor/reason search>` *(all optional; paging and sorting parameters also supported)*
 - **Response (200):**
   ```json
   {
@@ -376,7 +405,9 @@ All endpoints return JSON (`Content-Type: application/json; charset=utf-8`):
   }
   ```
 - **Response (200):** Returns updated appointment object.
-- **Errors:** `403` Forbidden, `404` Appointment not found, `409` Schedule conflict, `422` Validation failed
+- **Errors:** `403` Forbidden, `404` Appointment not found, `409` Schedule conflict, an attempt to change the patient/doctor when a medical record exists, or an attempt to move that appointment out of `Completed`, `422` Validation failed
+- The same `409` message applies when an update requests a status other than `Completed` for an appointment with a medical record.
+- Schedule changes lock the appointment and affected doctor rows in a transaction before conflict checks.
 
 ### `POST /api/appointments/set_status.php`
 - **Auth:** Administrator, Receptionist, Doctor *(Doctor restricted to own appointments; requires `X-CSRF-Token`)*
@@ -397,7 +428,8 @@ All endpoints return JSON (`Content-Type: application/json; charset=utf-8`):
     }
   }
   ```
-- **Errors:** `403` Forbidden, `404` Appointment not found, `409` Schedule conflict when re-activating a cancelled appointment, `422` Invalid status
+- **Errors:** `403` Forbidden, `404` Appointment not found, `409` Schedule conflict when re-activating a cancelled appointment, or an appointment with a medical record must stay `Completed`, `422` Invalid status
+- If a medical record exists, requesting any status other than `Completed` returns `409` with: `This appointment already has a medical record and must stay Completed.`
 
 ### `POST /api/appointments/delete.php`
 - **Auth:** Administrator *(Requires `X-CSRF-Token`)*
@@ -411,7 +443,8 @@ All endpoints return JSON (`Content-Type: application/json; charset=utf-8`):
     }
   }
   ```
-- **Errors:** `403` Forbidden, `404` Appointment not found, `409` Referenced by an existing medical record
+- **Errors:** `403` Forbidden, `404` Appointment not found, `409` Appointment has a medical record and cannot be deleted
+- The delete endpoint checks for a medical record while holding a lock on the appointment; its foreign-key fallback also returns a clear `409`.
 
 ---
 
@@ -419,7 +452,7 @@ All endpoints return JSON (`Content-Type: application/json; charset=utf-8`):
 
 ### `GET /api/records/list.php`
 - **Auth:** Administrator, Doctor *(Receptionist forbidden `403`; Doctor sees only own records)*
-- **Query:** `?patient=<id-or-name>&appointment=<appointmentId>&q=<search-text>` *(all optional)*
+- **Query:** `?patient=<id-or-name>&appointment=<appointmentId>&q=<search-text>` *(all optional; paging and sorting parameters also supported)*
 - **Response (200):**
   ```json
   {
@@ -475,8 +508,6 @@ All endpoints return JSON (`Content-Type: application/json; charset=utf-8`):
   ```json
   {
     "appointmentId": 1,
-    "patientId": 1,
-    "doctorId": 1,
     "recordDate": "2026-05-10",
     "symptoms": "Mild chest pain",
     "diagnosis": "Stable angina",
@@ -484,8 +515,9 @@ All endpoints return JSON (`Content-Type: application/json; charset=utf-8`):
     "notes": "Follow up in 2 weeks"
   }
   ```
-- **Response (201):** Returns created medical record object.
-- **Errors:** `403` Forbidden or appointment belongs to another doctor, `409` Medical record already exists for this appointment, `422` Patient/Doctor ID does not match the appointment or validation failed
+- **Decision:** Only appointments with status `Completed` may receive a new medical record. PHP loads patient and doctor IDs from the appointment; clients do not choose them. Legacy optional `patientId`/`doctorId` values are accepted only when they match the appointment.
+- **Response (201):** Returns created medical record object with appointment-derived patient and doctor details.
+- **Errors:** `403` Forbidden or appointment belongs to another doctor, `409` Medical record already exists for this appointment, `422` Appointment is not completed, IDs do not match, or validation failed
 
 ### `POST /api/records/update.php`
 - **Auth:** Administrator, Doctor *(Receptionist forbidden `403`; Doctor restricted to own records; requires `X-CSRF-Token`)*

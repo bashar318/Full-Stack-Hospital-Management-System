@@ -6,13 +6,9 @@
 --   service layer to restrict Doctor users to viewing and managing only their
 --   own appointments and medical records.
 --
--- Execution Order:
---   1. Run the original course script (Hospital_Management_Database.sql) first.
---   2. Run this migration script (02_users_migration.sql) once on a fresh DB.
---   3. Run edu.bethlehem.hospital.util.PasswordSeeder to populate BCrypt hashes.
+-- Import after 01_base_hosted.sql with the target database selected.
+-- This migration runs once on a fresh database.
 -- ============================================================================
-
-USE HospitalDB;
 
 ALTER TABLE Users
     ADD COLUMN DoctorID INT NULL UNIQUE AFTER Role,

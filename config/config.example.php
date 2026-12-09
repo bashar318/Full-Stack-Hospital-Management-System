@@ -5,10 +5,13 @@
  * NEVER commit config/config.php to version control.
  */
 
-$hostName = $_SERVER['HTTP_HOST'] ?? 'localhost';
-$isLocal  = in_array($hostName, ['localhost', '127.0.0.1'], true)
-            || str_starts_with($hostName, 'localhost:')
-            || str_starts_with($hostName, '127.0.0.1:');
+$serverName = strtolower((string) ($_SERVER['SERVER_NAME'] ?? ''));
+$isLocal = PHP_SAPI === 'cli'
+    || in_array($serverName, ['localhost', '127.0.0.1', '::1'], true);
+
+ini_set('display_errors', $isLocal ? '1' : '0');
+ini_set('log_errors', '1');
+error_reporting(E_ALL);
 
 if ($isLocal) {
     // Local XAMPP Environment

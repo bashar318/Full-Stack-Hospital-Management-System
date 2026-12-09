@@ -2,12 +2,13 @@
 Options -Indexes
 
 # Redirect root URL to the login page
-DirectoryIndex frontend/login.html
+DirectoryIndex frontend/auth/login.html
 
-# Block direct HTTP access to sensitive configuration, internal includes, and SQL files
+# Block direct HTTP access to internal directories and Git metadata
 <IfModule mod_rewrite.c>
   RewriteEngine On
-  RewriteRule ^(config|includes|sql|tools|tests)/ - [F,L]
+  RewriteRule ^$ %{REQUEST_URI}frontend/auth/login.html [R=302,L]
+  RewriteRule ^(config|includes|sql|tools|tests|\.git)(/|$) - [F,L,NC]
 </IfModule>
 
 # Block hidden files (e.g., .gitignore, .env)
@@ -15,7 +16,14 @@ DirectoryIndex frontend/login.html
   Require all denied
 </FilesMatch>
 
+# Fallback protection for internal PHP helpers and SQL dumps if mod_rewrite is unavailable
+<FilesMatch "^(config|config\.example|db|auth|messages|response|validate|appointments)\.php$|\.sql$">
+  Require all denied
+</FilesMatch>
+
 <FilesMatch "\.(html)$">
-  Header set Cache-Control "no-store, no-cache, must-revalidate, max-age=0"
-  Header set Pragma "no-cache"
+  <IfModule mod_headers.c>
+    Header set Cache-Control "no-store, no-cache, must-revalidate, max-age=0"
+    Header set Pragma "no-cache"
+  </IfModule>
 </FilesMatch>

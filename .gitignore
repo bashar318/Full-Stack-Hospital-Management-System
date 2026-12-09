@@ -4,14 +4,12 @@ config/config.php
 # Tools and temporary scripts output
 tools/*.log
 tools/*.txt
+tests/*.log
 
 # IDE and OS files
 .vscode/
 .idea/
 *.sublime-workspace
+*.zip
 .DS_Store
 Thumbs.db
-
-tests/
-.htaccess/
-.gitignore/

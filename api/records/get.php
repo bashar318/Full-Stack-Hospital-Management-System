@@ -32,12 +32,19 @@ $sql = 'SELECT r.RecordID, r.PatientID,
         INNER JOIN Doctor d ON r.DoctorID = d.DoctorID
         INNER JOIN Appointment a ON r.AppointmentID = a.AppointmentID
         WHERE r.RecordID = ?';
+if ($user['role'] === 'Doctor') {
+    $sql .= ' AND r.DoctorID = ?';
+}
 $stmt = mysqli_prepare($conn, $sql);
 if (!$stmt) {
     json_db_error($conn, null);
 }
 
-mysqli_stmt_bind_param($stmt, 'i', $id);
+if ($user['role'] === 'Doctor') {
+    mysqli_stmt_bind_param($stmt, 'ii', $id, $sessionDoctorId);
+} else {
+    mysqli_stmt_bind_param($stmt, 'i', $id);
+}
 if (!mysqli_stmt_execute($stmt)) {
     json_db_error($conn, $stmt);
 }
@@ -51,12 +58,29 @@ $row = mysqli_fetch_assoc($result);
 mysqli_stmt_free_result($stmt);
 mysqli_stmt_close($stmt);
 
-if (!$row) {
-    json_error('Medical record not found.', 404);
+if (!$row && $user['role'] === 'Doctor') {
+    $existsStmt = mysqli_prepare($conn, 'SELECT 1 FROM MedicalRecord WHERE RecordID = ? LIMIT 1');
+    if (!$existsStmt) {
+        json_db_error($conn, null);
+    }
+    mysqli_stmt_bind_param($existsStmt, 'i', $id);
+    if (!mysqli_stmt_execute($existsStmt)) {
+        json_db_error($conn, $existsStmt);
+    }
+    $existsResult = mysqli_stmt_get_result($existsStmt);
+    if (!$existsResult) {
+        json_db_error($conn, $existsStmt);
+    }
+    $recordExists = mysqli_fetch_assoc($existsResult) !== null;
+    mysqli_stmt_free_result($existsStmt);
+    mysqli_stmt_close($existsStmt);
+    if ($recordExists) {
+        json_error('You do not have permission to view this medical record.', 403);
+    }
 }
 
-if (($user['role'] === 'Doctor') && ((int) $row['DoctorID'] !== $sessionDoctorId)) {
-    json_error('You do not have permission to view this medical record.', 403);
+if (!$row) {
+    json_error('Medical record not found.', 404);
 }
 
 json_success([

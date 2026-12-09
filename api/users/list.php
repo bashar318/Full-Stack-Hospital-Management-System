@@ -14,34 +14,89 @@ require_method('GET');
 require_role(['Administrator']);
 
 $q    = clean_str($_GET['q'] ?? '');
+$options = read_list_options([
+    'id' => 'u.UserID',
+    'username' => 'u.Username',
+    'fullName' => 'u.FullName',
+    'role' => 'u.Role',
+    'doctorId' => 'u.DoctorID',
+    'status' => 'u.IsActive',
+    'createdAt' => 'u.CreatedAt',
+], 'id');
 $conn = db_connect();
 
-$baseSql = 'SELECT u.UserID, u.Username, u.FullName, u.Role, u.DoctorID,
-                   u.IsActive, u.MustChangePassword, u.CreatedAt,
-                   d.FirstName AS DocFirstName, d.LastName AS DocLastName
-            FROM Users u
-            LEFT JOIN Doctor d ON u.DoctorID = d.DoctorID';
-
-if ($q === '') {
-    $rows = db_fetch_all($conn, $baseSql . ' ORDER BY u.UserID ASC');
-} elseif (ctype_digit($q)) {
-    $id   = (int)$q;
+$fromSql = ' FROM Users u LEFT JOIN Doctor d ON u.DoctorID = d.DoctorID';
+$where = '';
+$types = '';
+$params = [];
+if ($q !== '') {
     $like = '%' . $q . '%';
-    $rows = db_fetch_all(
-        $conn,
-        $baseSql . ' WHERE u.UserID = ? OR u.Username LIKE ? OR u.FullName LIKE ? ORDER BY u.UserID ASC',
-        'iss',
-        [$id, $like, $like]
-    );
-} else {
-    $like = '%' . $q . '%';
-    $rows = db_fetch_all(
-        $conn,
-        $baseSql . ' WHERE u.Username LIKE ? OR u.FullName LIKE ? ORDER BY u.UserID ASC',
-        'ss',
-        [$like, $like]
-    );
+    if (ctype_digit($q)) {
+        $where = ' WHERE u.UserID = ? OR u.Username LIKE ? OR u.FullName LIKE ?';
+        $types = 'iss';
+        $params = [(int) $q, $like, $like];
+    } else {
+        $where = ' WHERE u.Username LIKE ? OR u.FullName LIKE ?';
+        $types = 'ss';
+        $params = [$like, $like];
+    }
 }
+
+$meta = [];
+if ($options['paginate']) {
+    $countStmt = mysqli_prepare($conn, 'SELECT COUNT(*) AS Total' . $fromSql . $where);
+    if (!$countStmt) {
+        json_db_error($conn);
+    }
+    if ($params) {
+        mysqli_stmt_bind_param($countStmt, $types, ...$params);
+    }
+    if (!mysqli_stmt_execute($countStmt)) {
+        json_db_error($conn, $countStmt);
+    }
+    $countResult = mysqli_stmt_get_result($countStmt);
+    $total = (int) mysqli_fetch_assoc($countResult)['Total'];
+    mysqli_free_result($countResult);
+    mysqli_stmt_close($countStmt);
+    $meta = [
+        'page' => $options['page'],
+        'pageSize' => $options['pageSize'],
+        'total' => $total,
+        'pages' => (int) ceil($total / $options['pageSize']),
+    ];
+}
+
+$sql = 'SELECT u.UserID, u.Username, u.FullName, u.Role, u.DoctorID,
+               u.IsActive, u.MustChangePassword, u.CreatedAt,
+               d.FirstName AS DocFirstName, d.LastName AS DocLastName'
+    . $fromSql . $where . ' ORDER BY ' . $options['sortColumn'] . ' ' . $options['direction'] . ', u.UserID ASC';
+$queryTypes = $types;
+$queryParams = $params;
+if ($options['paginate']) {
+    $sql .= ' LIMIT ? OFFSET ?';
+    $queryTypes .= 'ii';
+    array_push($queryParams, $options['pageSize'], $options['offset']);
+}
+$stmt = mysqli_prepare($conn, $sql);
+if (!$stmt) {
+    json_db_error($conn);
+}
+if ($queryParams) {
+    mysqli_stmt_bind_param($stmt, $queryTypes, ...$queryParams);
+}
+if (!mysqli_stmt_execute($stmt)) {
+    json_db_error($conn, $stmt);
+}
+$result = mysqli_stmt_get_result($stmt);
+if (!$result) {
+    json_db_error($conn, $stmt);
+}
+$rows = [];
+while ($row = mysqli_fetch_assoc($result)) {
+    $rows[] = $row;
+}
+mysqli_free_result($result);
+mysqli_stmt_close($stmt);
 
 $data = array_map(static function (array $row): array {
     $doctorName = null;
@@ -62,4 +117,4 @@ $data = array_map(static function (array $row): array {
     ];
 }, $rows);
 
-json_success($data);
+json_success($data, 200, $meta);
